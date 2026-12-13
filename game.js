@@ -106,7 +106,8 @@ function newPlayer(name) {
     hp: MAX_HP,
     mana: 0,
     diceCount: START_DICE,
-    curse: 0,
+    curse: 0,       // az Átkon lévő kockák száma összesen
+    curses: [],     // Átkok: { n: kockák, left: hátralévő körök }
     poison: 0,
     hand: [],
     played: [],
@@ -147,8 +148,10 @@ function addEvent(G, player, amount) {
   if (G.events.length > 12) G.events.shift();
 }
 
-// Átok: ennyi sebzés kockánként, minden kör elején
-const CURSE_DMG = 3;
+// Átok: ennyi sebzés kockánként, minden kör elején, ennyi körön át; utána a kockák visszatérnek
+const CURSE_DMG = 4;
+const CURSE_ROUNDS = 3;
+const syncCurse = p => { p.curse = p.curses.reduce((s, c) => s + c.n, 0); };
 
 function startRound(G) {
   const P = G.players;
@@ -160,6 +163,15 @@ function startRound(G) {
     o.hp = Math.max(0, o.hp - dmg);
     hits[1 - i] += dmg;
     G.log.unshift(`${G.round}. kör eleje: ${p.name} Átka → ${o.name} −${dmg} (${o.hp})`);
+    // lejárt Átkok kockái visszatérnek
+    let back = 0;
+    p.curses.forEach(c => { c.left--; if (c.left <= 0) back += c.n; });
+    p.curses = p.curses.filter(c => c.left > 0);
+    syncCurse(p);
+    if (back) {
+      p.diceCount += back;
+      G.log.unshift(`${G.round}. kör eleje: ${p.name} Átkáról ${back} kocka visszatért`);
+    }
   });
   P.forEach((p, i) => {
     if (p.poison <= 0) return;
@@ -395,15 +407,26 @@ function resolve(G) {
 
   // 6. Tartós hatások
   P.forEach((p, i) => {
-    if (act(i, 'curse')) { p.curse += p.curseDice.length; p.diceCount -= p.curseDice.length; }
+    if (act(i, 'curse') && p.curseDice.length) {
+      p.curses.push({ n: p.curseDice.length, left: CURSE_ROUNDS });
+      syncCurse(p);
+      p.diceCount -= p.curseDice.length;
+    }
     p.diceCount += act(i, 'extra');
     p.rune += act(i, 'manarune');
     if (act(i, 'manarune')) effects.push(`💠 Manarúna: ${p.name} mostantól körönként +${p.rune} manát kap`);
   });
   P.forEach((p, i) => {
     const o = P[1 - i];
-    const removed = Math.min(o.curse, 2 * act(i, 'cleanse'));
-    if (removed) { o.curse -= removed; o.diceCount += removed; effects.push(`🕊️ Átoktörés: ${o.name} Átkáról ${removed} kocka lekerült`); }
+    let removed = 0;
+    for (let k = 2 * act(i, 'cleanse'); k > 0 && o.curse > 0; k--) {
+      // a legtovább tartó Átokról vesz le
+      const c = o.curses.reduce((a, b) => (b.left > a.left ? b : a));
+      c.n--; removed++;
+      o.curses = o.curses.filter(x => x.n > 0);
+      syncCurse(o);
+    }
+    if (removed) { o.diceCount += removed; effects.push(`🕊️ Átoktörés: ${o.name} Átkáról ${removed} kocka lekerült`); }
     if (act(i, 'poison')) { o.poison += 3 * act(i, 'poison'); effects.push(`🐍 Méreg: ${o.name} a következő körökben sebződik`); }
     for (let k = 0; k < 2 * act(i, 'wisdom'); k++) p.hand.push(drawCard());
     if (act(i, 'wisdom')) effects.push(`📜 Bölcsesség: ${p.name} +${2 * act(i, 'wisdom')} lap`);
@@ -467,7 +490,7 @@ function renamePlayer(G, i, name) {
 function viewFor(G, i) {
   const hidden = ['draft', 'discard', 'place'].includes(G.phase);
   const players = G.players.map((p, k) => {
-    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, poison: p.poison, carried: p.carried, rune: p.rune };
+    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, curseLeft: p.curses.reduce((m, c) => Math.max(m, c.left), 0), poison: p.poison, carried: p.carried, rune: p.rune };
     if (k === i) {
       const played = G.phase === 'place' && !G.submitted[k] ? [...p.prePlayed, ...p.played] : p.played;
       return { ...base, hand: p.hand, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played, keep: p.keep, carry: p.carry };
@@ -687,6 +710,7 @@ const ui = {
   revealKey: null,  // melyik kör felfedését játszottuk már le
   caption: '',      // a középső üzenet felülírása animáció közben
   justPlayed: null, // az épp kijátszott lap (felvillan)
+  logOpen: new Set(), // a naplóban kinyitott korábbi körök
 };
 
 const OPP = () => 1 - ME;
@@ -1402,7 +1426,7 @@ function render() {
       `<span class="chip" data-tip="${TIPS.dice}">🎲 ${p.diceCount} kocka</span>` +
       (isMe && p.carry && p.carry.length ? `<span class="chip keep" data-tip="${TIPS.keep}">📦 Átvitt kocka: ${p.carry.join(', ')}</span>` : '') +
       (p.rune ? `<span class="chip rune" data-tip="${TIPS.rune}">💠 Manarúna: +${p.rune}/kör</span>` : '') +
-      (p.curse ? `<span class="chip curse" data-tip="${TIPS.curse}">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek</span>` : '') +
+      (p.curse ? `<span class="chip curse" data-tip="${TIPS.curse}">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek (még ${p.curseLeft} kör)</span>` : '') +
       (p.poison ? `<span class="chip poison" data-tip="${TIPS.poison}">🐍 Mérgezett: még ${p.poison} kör</span>` : '') +
       (status ? `<span class="chip status">${status}</span>` : '');
 
@@ -1511,25 +1535,25 @@ function renderCenter() {
 
   switch (V.phase) {
     case 'draft':
-      msg.innerHTML = 'Kártyahúzás…';
+      msg.innerHTML = '🃏 <b>Lapválasztás</b><br><small>Válassz egy lapot a felugró ablakban.</small>';
       clash.innerHTML = '';
       break;
     case 'discard':
-      msg.innerHTML = me.hand.length > HAND_LIMIT ? 'Lapok eldobása…' : `Várakozás: ${esc(opp.name)} lapot dob el…`;
+      msg.innerHTML = me.hand.length > HAND_LIMIT ? '🗑️ <b>Túl sok lap</b><br><small>Dobj el a felugró ablakban.</small>' : `⏳ <b>Várakozás</b><br><small>${esc(opp.name)} lapot dob el…</small>`;
       clash.innerHTML = '';
       break;
     case 'place': {
-      if (isRolling()) msg.innerHTML = 'Gurulnak a kockák…';
+      if (isRolling()) msg.innerHTML = '🎲 <b>Gurulnak a kockák…</b>';
       else if (V.submitted[ME]) {
-        msg.innerHTML = `Leadtad a lépésed.<br><small>${V.submitted[OPP()] ? '' : `Várakozás: ${esc(opp.name)} még gondolkodik…`}</small>`;
+        msg.innerHTML = `✔ <b>Leadtad a lépésed</b><br><small>${V.submitted[OPP()] ? 'Mindjárt jön a felfedés…' : `Várakozás: ${esc(opp.name)} még gondolkodik…`}</small>`;
       } else if (ui.targeting !== null) {
         const card = W && W.hand.find(c => c.uid === ui.targeting);
-        msg.innerHTML = `<b>${card ? cardName(card) : ''}:</b> kattints egy kockára (a mana sorban lévőkre nem lehet).<br><small>Esc vagy a lapra kattintás: mégse</small>`;
+        msg.innerHTML = `🎯 <b>${card ? cardName(card) : ''}</b><br><small>Kattints egy kockára (a mana sorban lévőkre nem lehet). Esc: mégse.</small>`;
       } else {
         const left = W ? trayDice(W).length : 0;
-        msg.innerHTML = `Helyezd el a kockáidat, játssz ki lapokat, majd <b>Kör vége</b>.<br>` +
-          `<small>${left ? `Még ${left} kocka a tálcán (ezek elvesznek). ` : ''}` +
-          `${esc(opp.name)} ${V.submitted[OPP()] ? 'már döntött.' : 'még gondolkodik.'}</small>`;
+        msg.innerHTML = `🎲 <b>Te jössz</b><br><small>Helyezd el a kockáidat, játssz ki lapokat, majd kattints a <b>Kör vége</b> gombra.</small>` +
+          (left ? `<div class="msg-warn">⚠ Még ${left} kocka a tálcán (ezek elvesznek, ha ott maradnak)</div>` : '') +
+          `<div class="msg-opp">${esc(opp.name)}: ${V.submitted[OPP()] ? '✔ már döntött' : '… még gondolkodik'}</div>`;
       }
       clash.innerHTML = '';
       break;
@@ -1537,22 +1561,14 @@ function renderCenter() {
     case 'reveal':
     case 'over': {
       if (V.last) {
-        const { stats, atkDmg, effects } = V.last;
-        const show = (step, html) => (!ui.anim || ui.anim.shown.has(step) ? html : '');
-        clash.innerHTML =
-          show('cards', playedLine(opp)) +
-          show('atk' + ME, clashLine(me.name, stats[ME], opp.name, stats[OPP()], atkDmg[OPP()])) +
-          show('atk' + OPP(), clashLine(opp.name, stats[OPP()], me.name, stats[ME], atkDmg[ME])) +
-          show('eff', effects.map(t => `<div class="clash-line effect"><span>${esc(t)}</span></div>`).join('')) +
-          show('mana', `<div class="clash-line"><span>💧 Mana: ${esc(me.name)} +${stats[ME].mana}−${stats[ME].spent}, ` +
-          `${esc(opp.name)} +${stats[OPP()].mana}−${stats[OPP()].spent}</span></div>`);
+        clash.innerHTML = scoreboard();
       } else clash.innerHTML = '';
       if (V.phase === 'over') {
         msg.innerHTML = V.winner === 'draw'
-          ? '🤝 Döntetlen — mindketten elestetek!'
-          : V.winner === ME ? '🏆 <b>Nyertél!</b>' : `💀 <b>${esc(opp.name)}</b> nyert.`;
+          ? '🤝 <b>Döntetlen</b><br><small>Mindketten elestetek!</small>'
+          : V.winner === ME ? '🏆 <b>Nyertél!</b><br><small>Gratulálok!</small>' : `💀 <b>${esc(opp.name)} nyert</b><br><small>Legközelebb sikerül!</small>`;
       } else {
-        msg.innerHTML = 'Felfedés — így alakult a kör.';
+        msg.innerHTML = '✨ <b>Felfedés</b><br><small>Lent látod, hogyan alakult a kör.</small>';
       }
     }
   }
@@ -1574,27 +1590,92 @@ function renderCenter() {
     next.disabled = restart.disabled = false;
     next.textContent = restart.textContent = 'Kihagyás ⏭';
   }
-  document.getElementById('log').innerHTML = V.log.map(l => `<li>${esc(l)}</li>`).join('');
+  renderLog();
+  msg.dataset.phase = V.phase;
 }
 
-function clashLine(attName, att, defName, def, dmg) {
-  const tags = [];
-  if (att.rageMul > 1) tags.push(`×${att.rageMul}`);
-  if (att.frozen) tags.push('❄ fél');
-  const defTags = [];
-  if (def.shieldMul > 1) defTags.push(`×${def.shieldMul}`);
-  if (att.pierce) defTags.push('áttörve');
-  const t = a => (a.length ? ` <small>(${a.join(', ')})</small>` : '');
-  return `<div class="clash-line">
-    <span>${esc(attName)} <span class="a">⚔ ${att.attack}${t(tags)}</span> vs
-      <span class="d">🛡 ${def.defense}${t(defTags)}</span> ${esc(defName)}</span>
-    <span class="res ${dmg ? 'hurt' : 'zero'}">${dmg ? '−' + dmg : '0'}</span>
+// A kör eredménye két oszlopban (te | ellenfél); animáció közben lépésenként telik meg
+function scoreboard() {
+  const L = V.last;
+  const ids = [ME, OPP()];
+  const P = V.players;
+  const shown = step => !ui.anim || ui.anim.shown.has(step);
+  const dash = '<span class="pending">·</span>';
+  const cell = (step, html) => (shown(step) ? html : dash);
+  const tag = t => (t ? ` <small class="tag">${t}</small>` : '');
+  const row = (label, tip, f) => `<tr><th data-tip="${tip}">${label}</th>${ids.map(i => `<td>${f(i)}</td>`).join('')}</tr>`;
+
+  const atk = i => {
+    const s = L.stats[i], t = [];
+    if (s.rageMul > 1) t.push('×' + s.rageMul);
+    if (s.frozen) t.push('❄ felezve');
+    if (s.bonus && s.bonus[1]) t.push('+' + s.bonus[1] + ' bónusz');
+    return cell('atk' + i, `<b class="a">${s.attack}</b>${tag(t.join(', '))}`);
+  };
+  const def = i => {
+    const s = L.stats[i], t = [];
+    if (s.shieldMul > 1) t.push('×' + s.shieldMul);
+    if (L.stats[1 - i].pierce) t.push('🏹 áttörve');
+    if (s.bonus && s.bonus[2]) t.push('+' + s.bonus[2] + ' bónusz');
+    return cell('atk' + (1 - i), `<b class="d">${s.defense}</b>${tag(t.join(', '))}`);
+  };
+  const dealt = i => cell('atk' + i, L.atkDmg[1 - i] ? `<b class="hurt">${L.atkDmg[1 - i]}</b>` : '<span class="zero">0 (kivédve)</span>');
+  const hp = i => cell('eff', `<b>${P[i].hp}</b> ${L.delta[i] ? `<small class="${L.delta[i] < 0 ? 'hurt' : 'heal'}">(${fmt(L.delta[i])})</small>` : '<small class="zero">(±0)</small>'}`);
+  const mana = i => cell('mana', `<b class="m">${P[i].mana}</b> <small>(+${L.stats[i].mana} / −${L.stats[i].spent})</small>`);
+  const cards = i => cell('cards', P[i].played.length
+    ? P[i].played.map(c => `<span class="mini-chip t-${CARDS[c.type].theme}${L.cancelled[i].includes(c.uid) && (!ui.anim || ui.anim.cancelShown) ? ' cancelled' : ''}" data-tip="${esc(cardName(c))}: ${esc(CARDS[c.type].text)}">${CARDS[c.type].glyph} ${cardName(c)}</span>`).join('')
+    : '<span class="zero">–</span>');
+
+  const effects = shown('eff') && L.effects.length
+    ? `<ul class="score-effects">${L.effects.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+
+  return `<div class="score">
+    <div class="box-title">⚔ ${V.round}. kör eredménye</div>
+    <table class="score-table">
+      <thead><tr><th></th>${ids.map(i => `<th class="${i === ME ? 'me' : 'opp'}">${esc(P[i].name)}${i === ME ? ' <small>(te)</small>' : ''}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${row('🃏 Lapok', 'A felfedett lapok. Az áthúzottat Ellenvarázs hatástalanította.', cards)}
+        ${row('⚔ Támadás', 'A támadás sor értéke a lapok és a bónuszok után.', atk)}
+        ${row('🛡 Védekezés', 'Ennyivel kevesebbet sebez rád az ellenfél támadása.', def)}
+        ${row('🎯 Sebez', 'Okozott támadási sebzés: saját támadás − ellenfél védekezése (legalább 0).', dealt)}
+        ${row('❤ Élet', 'Az életpont a kör végén, zárójelben a változás (a varázslatokkal együtt).', hp)}
+        ${row('💧 Mana', 'Gyűjtött mana a kör végén; zárójelben a termelt és az elköltött mana.', mana)}
+      </tbody>
+    </table>
+    ${effects}
   </div>`;
 }
 
-function playedLine(p) {
-  if (!p.played.length) return `<div class="clash-line"><span>${esc(p.name)} nem játszott ki lapot.</span></div>`;
-  return `<div class="clash-line"><span>${esc(p.name)} lapjai: <b>${p.played.map(cardName).join(', ')}</b></span></div>`;
+// Napló: körönként csoportosítva, a legutóbbi kör nyitva
+function renderLog() {
+  const box = document.getElementById('log');
+  // animáció közben az aktuális kör összesítője még ne látszódjon
+  const entries = V.log.filter(l => !(ui.anim && l.startsWith(`${V.round}. kör:`) && !l.includes('eldobott')));
+  const key = entries.join('|');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const groups = new Map();
+  for (const l of entries) {
+    const m = l.match(/^(\d+)\. kör( eleje)?: (.*)$/);
+    const r = m ? +m[1] : 0;
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(m ? { start: !!m[2], text: m[3] } : { start: false, text: l });
+  }
+  const fmtText = t => esc(t)
+    .replace(/\[(.*?)\]/g, '<span class="log-cards">$1</span>')
+    .replace(/(−\d+)/g, '<b class="hurt">$1</b>')
+    .replace(/(\+\d+)/g, '<b class="heal">$1</b>')
+    .replace(/±0/g, '<span class="zero">±0</span>');
+  const icon = e => (/eldobott/.test(e.text) ? '🗑️' : !e.start ? '⚔' : /Átka|Átkáról/.test(e.text) ? '☠' : /Méreg/.test(e.text) ? '🐍' : /Manarúna/.test(e.text) ? '💠' : '•');
+  const rounds = [...groups.keys()].sort((a, b) => b - a);
+  box.innerHTML = rounds.length ? rounds.map((r, k) => {
+    // a kör eleji események előre, az összesítő a végére
+    const items = groups.get(r).slice().reverse();
+    return `<details class="log-round" ${k === 0 || ui.logOpen.has(r) ? 'open' : ''} data-round="${r}">
+      <summary>${r}. kör</summary>
+      <ul>${items.map(e => `<li class="${e.start ? 'start' : /eldobott/.test(e.text) ? 'minor' : 'sum'}"><span class="ico">${icon(e)}</span><span>${e.start ? '<small class="tag">kör eleje</small> ' : !/eldobott/.test(e.text) ? '<b>Eredmény:</b> ' : ''}${fmtText(e.text)}</span></li>`).join('')}</ul>
+    </details>`;
+  }).join('') : '<div class="zero">Még nem történt semmi.</div>';
 }
 
 function showFloat(i, amount) {
@@ -1837,7 +1918,7 @@ const TIPS = {
   attack: '<b>Támadás sor</b><br>A kockák összege a támadásod. Az ellenfél ennyit sebződik, mínusz az ő védekezése (legalább 0).',
   defense: '<b>Védekezés sor</b><br>A kockák összege a védekezésed. Ennyivel kevesebbet sebez rád az ellenfél támadása.',
   bonus: `<b>Sorbónusz</b><br>Ha egy sorban 3 kocka van: +${FULL_ROW_BONUS}.<br>Ha a három kocka egyforma: még +${SAME_ROW_BONUS}.<br>Ha a Rombolás vagy a Gyengítés elvesz egy kockát, a bónusz is elvész.`,
-  curse: `<b>Átok</b><br>Az ide tett kockák végleg kikerülnek a dobásodból. Minden kör elején az ellenfél kockánként ${CURSE_DMG}-at sebződik.`,
+  curse: `<b>Átok</b><br>Az ide tett kockák ${CURSE_ROUNDS} körre kikerülnek a dobásodból. Ezalatt minden kör elején az ellenfél kockánként ${CURSE_DMG} sebzést kap, utána a kockák visszatérnek.`,
   keep: '<b>Átvitel</b><br>Egy kockát félretehetsz (Időkapszulával hármat): ebben a körben nem számít, de a következő körben ugyanezzel az értékkel a dobásod mellé kapod (plusz kockaként). Az ellenfél Pecsétje elveheti.',
   rune: '<b>Manarúna</b><br>Minden kör elején ennyi manát kapsz ingyen.',
   tray: '<b>Tálca</b><br>Az itt maradt kockák ebben a körben nem számítanak, és elvesznek.',
@@ -1970,6 +2051,11 @@ document.addEventListener('keydown', e => {
   if (V.phase === 'place') endTurn();
   else nextOrSkip();
 });
+
+document.getElementById('log').addEventListener('toggle', e => {
+  const r = +e.target.dataset.round;
+  if (e.target.open) ui.logOpen.add(r); else ui.logOpen.delete(r);
+}, true);
 
 buildSides();
 initTips();

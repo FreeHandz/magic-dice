@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Magic Dice</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header>
@@ -24,19 +24,25 @@
       <div id="phases" class="phases" data-tip="<b>A kör menete</b><br>1. Lapválasztás: 3 lapot húztok, egyet megtartasz, a többit továbbadod.<br>2. Elhelyezés: a kockákat a sorokba teszed, és lapokat játszol ki.<br>3. Felfedés: kiderül, mit léptetek, és kiszámolódik a sebzés.">
         <span class="ph">🃏 Lapválasztás</span><span class="ph">🎲 Elhelyezés</span><span class="ph">✨ Felfedés</span>
       </div>
-      <div id="message" class="message"></div>
-      <div id="clash" class="clash"></div>
+      <div id="message" class="message status-card"></div>
       <button id="next" class="btn primary" hidden>Következő kör</button>
       <button id="restart" class="btn primary" hidden>Új játék</button>
-      <ul id="log" class="log"></ul>
-      <p class="hint">
-        Kattints egy kockára, majd egy mezőre (vagy húzd át).<br>
-        Lehelyezett kockára kattintva visszakerül a tálcára.<br>
-        1 / 2 / 3 / 4 / 5: kiválasztott kocka a mana / támadás / védekezés / Átok / Átvitel sorba<br>
-        Vidd az egeret egy elemre: megjelenik a hozzá tartozó szabály.<br>
-        Kézben lévő lapra kattintva kijátszod, kijátszottra kattintva visszaveszed.<br>
-        Szóköz / Enter: kör vége · következő kör
-      </p>
+      <div id="clash" class="clash"></div>
+      <div class="log-box">
+        <div class="box-title">📜 Napló</div>
+        <div id="log" class="log"></div>
+      </div>
+      <details class="help">
+        <summary>❓ Irányítás</summary>
+        <ul>
+          <li>Kattints egy kockára, majd egy mezőre (vagy húzd át).</li>
+          <li>Lehelyezett kockára kattintva visszakerül a tálcára.</li>
+          <li><kbd>1</kbd>–<kbd>5</kbd>: a kiválasztott kocka a mana / támadás / védekezés / Átok / Átvitel sorba.</li>
+          <li>Kézben lévő lapra kattintva kijátszod, kijátszottra kattintva visszaveszed.</li>
+          <li><kbd>Szóköz</kbd> / <kbd>Enter</kbd>: kör vége, következő kör.</li>
+          <li>Vidd az egeret egy elemre: megjelenik a hozzá tartozó szabály.</li>
+        </ul>
+      </details>
     </section>
 
     <section class="side" data-player="1"></section>
@@ -89,7 +95,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="cards.js?v=7"></script>
-  <script src="game.js?v=7"></script>
+  <script src="cards.js?v=8"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>
