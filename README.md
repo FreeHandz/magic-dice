@@ -24,6 +24,8 @@ Böngészős kockapárbaj varázslatokkal. Bot ellen vagy online, egy barátod e
 - A lapokat manából játszod ki.
 - A kör végén mindkét oldal felfedi a lépéseit, és ekkor számolódik a sebzés.
 - Mindkét játékos 100 életponttal indul. Az nyer, aki előbb nullára viszi az ellenfele életpontját.
+- Ha egyszerre esik ki mindkét játékos, az nyer, akinek több életpontja maradt (kevésbé ment mínuszba); ha ez is egyenlő, döntetlen.
+- Fáradtság: a 10. körtől minden kör elején mindkét játékos egyre több életpontot veszít (1, 2, 3, ...).
 
 ## Helyi futtatás
 

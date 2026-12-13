@@ -161,6 +161,8 @@ function addEvent(G, player, amount) {
 // Átok: ennyi sebzés kockánként, minden kör elején, ennyi körön át; utána a kockák visszatérnek
 const CURSE_DMG = NUM.curse;
 const CURSE_ROUNDS = 3;
+const FATIGUE_ROUND = 10; // ettől a körtől fáradtság: 1, 2, 3, ... HP körönként
+const fatigueDmg = round => Math.max(0, round - FATIGUE_ROUND + 1);
 const syncCurse = p => { p.curse = p.curses.reduce((s, c) => s + c.n, 0); };
 
 function startRound(G) {
@@ -170,7 +172,7 @@ function startRound(G) {
     if (!p.curse) return;
     const o = P[1 - i];
     const dmg = CURSE_DMG * p.curse;
-    o.hp = Math.max(0, o.hp - dmg);
+    setHp(o, o.hp - dmg);
     hits[1 - i] += dmg;
     G.log.unshift(`${G.round}. kör eleje: ${p.name} Átka → ${o.name} −${dmg} (${o.hp})`);
     // lejárt Átkok kockái visszatérnek
@@ -185,7 +187,7 @@ function startRound(G) {
   });
   P.forEach((p, i) => {
     if (p.poison <= 0) return;
-    p.hp = Math.max(0, p.hp - NUM.poison);
+    setHp(p, p.hp - NUM.poison);
     p.poison--;
     hits[i] += NUM.poison;
     G.log.unshift(`${G.round}. kör eleje: Méreg → ${p.name} −${NUM.poison} (${p.hp})`);
@@ -195,9 +197,22 @@ function startRound(G) {
     p.mana += p.rune;
     G.log.unshift(`${G.round}. kör eleje: Manarúna → ${p.name} +${p.rune} mana`);
   });
+  // Fáradtság: a FATIGUE_ROUND. körtől mindkét játékos egyre többet veszít
+  const tired = fatigueDmg(G.round);
+  if (tired) P.forEach((p, i) => {
+    setHp(p, p.hp - tired);
+    hits[i] += tired;
+    G.log.unshift(`${G.round}. kör eleje: Fáradtság → ${p.name} −${tired} (${p.hp})`);
+  });
   hits.forEach((h, i) => h && addEvent(G, i, -h));
   if (checkOver(G)) return;
   startDraft(G);
+}
+
+// Életpont beállítása 0 és MAX_HP közé; 0 alatt megjegyzi, mennyire ment mínuszba
+function setHp(p, v) {
+  if (v <= 0) p.under = v;
+  p.hp = Math.max(0, Math.min(MAX_HP, v));
 }
 
 function checkOver(G) {
@@ -205,7 +220,13 @@ function checkOver(G) {
   if (a.hp > 0 && b.hp > 0) return false;
   G.phase = 'over';
   G.ready = [false, false];
-  G.winner = a.hp === 0 && b.hp === 0 ? 'draw' : a.hp === 0 ? 1 : 0;
+  G.tiebreak = false;
+  if (a.hp === 0 && b.hp === 0) {
+    // mindketten elestek: az nyer, akinek több életpontja maradt (kevésbé ment mínuszba)
+    const ua = a.under || 0, ub = b.under || 0;
+    G.winner = ua === ub ? 'draw' : ua > ub ? 0 : 1;
+    G.tiebreak = G.winner !== 'draw';
+  } else G.winner = a.hp === 0 ? 1 : 0;
   return true;
 }
 
@@ -412,7 +433,7 @@ function resolve(G) {
     if (pact) { delta[i] -= NUM.pactHp * pact; effects.push(`🩸 Vérpakt: ${p.name} −${NUM.pactHp * pact}`); }
     if (act(i, 'heal')) { delta[i] += NUM.heal * act(i, 'heal'); effects.push(`💚 Gyógyítás: ${p.name} +${NUM.heal * act(i, 'heal')}`); }
   });
-  P.forEach((p, i) => { p.hp = Math.max(0, Math.min(MAX_HP, p.hp + delta[i])); });
+  P.forEach((p, i) => setHp(p, p.hp + delta[i]));
 
   // 5. Mana
   P.forEach((p, i) => { p.mana = p.mana + stats[i].mana - stats[i].spent; });
@@ -555,6 +576,7 @@ function viewFor(G, i) {
     last: G.last,
     log: G.log,
     winner: G.winner,
+    tiebreak: !!G.tiebreak,
     rollId: G.rollId,
     events: G.events,
   });
@@ -1729,7 +1751,10 @@ function renderCenter() {
   const msg = document.getElementById('message');
   const clash = document.getElementById('clash');
 
-  document.getElementById('round').textContent = `${V.round}. kör`;
+  const rEl = document.getElementById('round');
+  const tiredNext = fatigueDmg(V.round + 1);
+  rEl.textContent = `${V.round}. kör` + (fatigueDmg(V.round) ? ` · 😩 Fáradtság −${fatigueDmg(V.round)}` : '');
+  rEl.title = tiredNext ? `Fáradtság: a következő kör elején mindkét játékos ${tiredNext} életpontot veszít` : `A(z) ${FATIGUE_ROUND}. körtől fáradtság: mindkét játékos körönként egyre több életpontot veszít (1, 2, 3, ...)`;
   const phaseIdx = { draft: 0, discard: 0, place: 1, reveal: 2, over: 2 }[V.phase];
   document.querySelectorAll('#phases .ph').forEach((el, k) => {
     el.classList.toggle('active', k === phaseIdx);
@@ -1767,9 +1792,10 @@ function renderCenter() {
         clash.innerHTML = scoreboard();
       } else clash.innerHTML = '';
       if (V.phase === 'over') {
+        const tb = V.tiebreak ? '<br><small>Mindketten elestetek, de neki több életpontja maradt.</small>' : '';
         msg.innerHTML = V.winner === 'draw'
-          ? '🤝 <b>Döntetlen</b><br><small>Mindketten elestetek!</small>'
-          : V.winner === ME ? '🏆 <b>Nyertél!</b><br><small>Gratulálok!</small>' : `💀 <b>${esc(opp.name)} nyert</b><br><small>Legközelebb sikerül!</small>`;
+          ? '🤝 <b>Döntetlen</b><br><small>Mindketten elestetek, ugyanannyi életponttal!</small>'
+          : V.winner === ME ? `🏆 <b>Nyertél!</b>${tb.replace('neki', 'neked') || '<br><small>Gratulálok!</small>'}` : `💀 <b>${esc(opp.name)} nyert</b>${tb || '<br><small>Legközelebb sikerül!</small>'}`;
       } else {
         msg.innerHTML = '✨ <b>Felfedés</b><br><small>Lent látod, hogyan alakult a kör.</small>';
       }
