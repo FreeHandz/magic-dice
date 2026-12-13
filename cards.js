@@ -15,9 +15,14 @@ const NUM = {
   stoneskin: 18,    // Kőbőr
   poison: 6,       // Méreg: sebzés körönként (3 körig)
   pactHp: 9,       // Vérpakt: életpont-veszteség
+  muscle: 2,       // Izomerő: +támadás minden körben
+  hide: 2,         // Kemény bőr: +védekezés minden körben
+  medic: 5,        // Medikus: gyógyulás átvitt kockánként
+  runes: 5,        // Elfeledett rúnák: +sorbónusz
 };
 
 // ---- Kártyák ----
+// ability: true = képesség: kijátszás után a meccs végéig veled marad
 // kind: 'target' = azonnal hat egy kiválasztott kockára (nem lehet a mana sorban)
 //       'instant' = azonnal hat
 //       'reveal' = a felfedéskor hat
@@ -33,7 +38,7 @@ const CARDS = {
                text: 'A támadásod megduplázódik ebben a körben.' },
   curse:     { name: 'Átok',           cost: 7,  glyph: '💀', theme: 'shadow', kind: 'reveal',
                text: `Tegyél rá kockákat. A következő 3 kör elején az ellenfél kockánként ${NUM.curse} sebzést kap, utána a kockák visszatérnek a dobásodba.` },
-  extra:     { name: 'Plusz kocka',    cost: 11, glyph: '🎲', theme: 'gold',   kind: 'reveal',
+  extra:     { name: 'Plusz kocka',    cost: 11, glyph: '🎲', theme: 'gold',   kind: 'reveal', ability: true,
                text: 'A következő körtől végleg eggyel több kockával dobsz (legfeljebb 9 kockád lehet).' },
 
   // Új lapok
@@ -93,13 +98,26 @@ const CARDS = {
                text: 'A tálcádon lévő (még le nem tett) összes kockádat újradobod.' },
   seal:      { name: 'Pecsét',         cost: 2,  glyph: '🔒', theme: 'shadow', kind: 'reveal',
                text: 'Az ellenfél ebben a körben átvitelre félretett kockái elvesznek.' },
-  manarune:  { name: 'Manarúna',       cost: 4,  glyph: '💠', theme: 'mana',   kind: 'reveal',
+  manarune:  { name: 'Manarúna',       cost: 4,  glyph: '💠', theme: 'mana',   kind: 'reveal', ability: true,
                text: 'A következő körtől minden kör elején +1 manát kapsz. Halmozódik.' },
   split:     { name: 'Hasítás',        cost: 2,  glyph: '✂️', theme: 'ice',    kind: 'target',
                text: 'Egy legalább 2-es kockádat két kockára vágod, az összegük az eredeti érték. Nem lehet a mana sorban.' },
-  empower:   { name: 'Erősítés',       cost: 20, glyph: '💪', theme: 'gold',   kind: 'reveal',
+  empower:   { name: 'Erősítés',       cost: 20, glyph: '💪', theme: 'gold',   kind: 'reveal', ability: true,
                text: 'A következő körtől végleg kettővel több kockával dobsz (legfeljebb 9 kockád lehet).' },
+
+  // Képességek
+  muscle:    { name: 'Izomerő',        cost: 4,  glyph: '🦾', theme: 'fire',   kind: 'reveal', ability: true,
+               text: `A következő körtől minden körben +${NUM.muscle} támadás. Halmozódik.` },
+  hide:      { name: 'Kemény bőr',     cost: 4,  glyph: '🐢', theme: 'earth',  kind: 'reveal', ability: true,
+               text: `A következő körtől minden körben +${NUM.hide} védekezés. Halmozódik.` },
+  fortune:   { name: 'Szerencse kovácsa', cost: 2, glyph: '🎯', theme: 'nature', kind: 'reveal', ability: true,
+               text: 'A következő körtől minden körben egyszer ingyen újradobhatsz egy kockát (nem a mana sorban). A képesség jelzésére kattintva használod.' },
+  medic:     { name: 'Medikus',        cost: 10, glyph: '⚕️', theme: 'holy',   kind: 'reveal', ability: true,
+               text: `A következő körtől minden átvitt kocka után ${NUM.medic} életpontot gyógyulsz.` },
+  runes:     { name: 'Elfeledett rúnák', cost: 10, glyph: '📿', theme: 'arcane', kind: 'reveal', ability: true,
+               text: `A következő körtől minden sorbónuszod +${NUM.runes}-tel nagyobb.` },
 };
+const ABILITY_TYPES = ['muscle', 'hide', 'fortune', 'medic', 'runes']; // a játékosnál számon tartott képességek
 const CARD_TYPES = Object.keys(CARDS);
 
 // ---- Kártyaképek (SVG) ----

@@ -926,3 +926,18 @@ kbd { background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 4px; fon
 .mini-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 @media (min-width: 1001px) { .board { grid-template-columns: 1fr minmax(270px, 330px) 1fr; } }
 .mini-chip { white-space: normal; overflow: visible; text-overflow: clip; display: block; width: fit-content; line-height: 1.25; }
+
+/* ---- Képességek ---- */
+.card.ability {
+  border: 2px solid #f6e05e;
+  box-shadow: 0 0 0 1px #744210, 0 0 14px rgba(246, 224, 94, 0.35);
+  background-image: linear-gradient(160deg, rgba(246, 224, 94, 0.14), transparent 45%);
+}
+.ability-tag {
+  display: inline-block; padding: 0 5px; border-radius: 6px; margin-right: 2px;
+  background: linear-gradient(90deg, #d69e2e, #f6e05e); color: #1a1202;
+  font-size: 0.6rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.chip.ability { background: #5f370e; color: #fefcbf; border: 1px solid #d69e2e; }
+.chip.ability.usable { cursor: pointer; animation: cell-hint 1.6s ease-in-out infinite; }
+.chip.ability.usable.spent { cursor: default; animation: none; opacity: 0.6; }

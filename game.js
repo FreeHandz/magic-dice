@@ -56,7 +56,11 @@ const rowSum = (p, r) => sumCells(p, [0, 1, 2].map(c => r * 3 + c));
 // Teli sor: +3, ha mindhárom kocka egyforma: még +3
 const bonusOf = vals => (vals.length < 3 ? 0 : FULL_ROW_BONUS + (vals.every(v => v === vals[0]) ? SAME_ROW_BONUS : 0));
 const rowVals = (p, r) => [0, 1, 2].map(c => p.slots[r * 3 + c]).filter(d => d !== null).map(d => p.dice[d]);
-const rowBonus = (p, r) => bonusOf(rowVals(p, r));
+// Képességek (Izomerő, Kemény bőr, ...): hány darab van a játékosnál
+const abil = (p, t) => (p.abilities && p.abilities[t]) || 0;
+// Sorbónusz az Elfeledett rúnákkal együtt
+const bonusWith = (p, vals) => { const b = bonusOf(vals); return b ? b + NUM.runes * abil(p, 'runes') : 0; };
+const rowBonus = (p, r) => bonusWith(p, rowVals(p, r));
 const rowTotal = (p, r) => rowSum(p, r) + rowBonus(p, r);
 const spent = p => p.played.reduce((s, c) => s + cost(c), 0);
 // Vérpakt: +4 mana azonnal
@@ -111,6 +115,7 @@ function newPlayer(name) {
     hp: MAX_HP,
     mana: 0,
     diceCount: START_DICE,
+    abilities: {},  // megszerzett képességek: típus → darab
     curse: 0,       // az Átkon lévő kockák száma összesen
     curses: [],     // Átkok: { n: kockák, left: hátralévő körök }
     poison: 0,
@@ -358,15 +363,15 @@ function resolve(G) {
     .filter(d => d !== null && !destroyed[i].includes(d)).map(d => P[i].dice[d]);
   // Sorbónusz: Harmónia duplázza, az ellenfél Széthúzása eltörli (támadás, védekezés)
   const harmonyMul = i => 2 ** act(i, 'harmony');
-  const fightBonus = (i, cells) => (act(1 - i, 'discord') ? 0 : bonusOf(liveVals(i, cells)) * harmonyMul(i));
+  const fightBonus = (i, cells) => (act(1 - i, 'discord') ? 0 : bonusWith(P[i], liveVals(i, cells)) * harmonyMul(i));
   const liveSum = (i, cells) => liveVals(i, cells).reduce((s, v) => s + v, 0) + fightBonus(i, cells);
 
   // 2. Támadás / védekezés
   const stats = P.map((p, i) => {
     const rageMul = 2 ** act(i, 'rage');
     const shieldMul = 2 ** act(i, 'shield');
-    const attack = (liveSum(i, ATTACK_CELLS) + NUM.sharpen * act(i, 'sharpen') + NUM.bloodlust * act(i, 'bloodlust')) * rageMul;
-    const defense = (liveSum(i, DEFENSE_CELLS) + NUM.stoneskin * act(i, 'stoneskin')) * shieldMul;
+    const attack = (liveSum(i, ATTACK_CELLS) + NUM.sharpen * act(i, 'sharpen') + NUM.bloodlust * act(i, 'bloodlust') + NUM.muscle * abil(p, 'muscle')) * rageMul;
+    const defense = (liveSum(i, DEFENSE_CELLS) + NUM.stoneskin * act(i, 'stoneskin') + NUM.hide * abil(p, 'hide')) * shieldMul;
     const manaBonus = rowBonus(p, 0) * harmonyMul(i);
     const bonus = [manaBonus, fightBonus(i, ATTACK_CELLS), fightBonus(i, DEFENSE_CELLS)];
     return { mana: rowSum(p, 0) + manaBonus + pactMana(p), attack, defense, bonus, rageMul, shieldMul, spent: spent(p), frozen: 0, pierce: false };
@@ -455,6 +460,26 @@ function resolve(G) {
     if (vals.length) effects.push(`📦 ${p.name} átvisz a következő körre: ${vals.join(', ')}`);
   });
 
+  // Medikus: gyógyulás átvitt kockánként
+  P.forEach((p, i) => {
+    const heal = NUM.medic * abil(p, 'medic') * p.carry.length;
+    if (!heal || p.hp <= 0) return;
+    const before = p.hp;
+    p.hp = Math.min(MAX_HP, p.hp + heal);
+    delta[i] += p.hp - before;
+    if (p.hp > before) effects.push(`⚕️ Medikus: ${p.name} +${p.hp - before} (${p.carry.length} átvitt kocka)`);
+  });
+
+  // Új képességek: a következő körtől hatnak
+  P.forEach((p, i) => {
+    for (const t of ABILITY_TYPES) {
+      const n = act(i, t);
+      if (!n) continue;
+      p.abilities = { ...p.abilities, [t]: abil(p, t) + n };
+      effects.push(`✨ ${p.name} új képessége: ${CARDS[t].name}${p.abilities[t] > 1 ? ` (×${p.abilities[t]})` : ''}`);
+    }
+  });
+
   G.last = { stats, atkDmg, delta, destroyed, cancelled, effects };
   const cardsTxt = p => (p.played.length ? ` [${p.played.map(cardName).join(', ')}]` : '');
   G.log.unshift(
@@ -502,7 +527,7 @@ function renamePlayer(G, i, name) {
 function viewFor(G, i) {
   const hidden = ['draft', 'discard', 'place'].includes(G.phase);
   const players = G.players.map((p, k) => {
-    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, curseLeft: p.curses.reduce((m, c) => Math.max(m, c.left), 0), poison: p.poison, carried: p.carried, rune: p.rune };
+    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, curseLeft: p.curses.reduce((m, c) => Math.max(m, c.left), 0), poison: p.poison, carried: p.carried, rune: p.rune, abilities: p.abilities || {} };
     if (k === i) {
       const played = G.phase === 'place' && !G.submitted[k] ? [...p.prePlayed, ...p.played] : p.played;
       return { ...base, hand: p.hand, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played, keep: p.keep, carry: p.carry };
@@ -541,7 +566,8 @@ function viewFor(G, i) {
 
 function botCardValue(bot, card) {
   const v = {
-    extra: bot.diceCount < 7 ? 7 : 1, empower: bot.diceCount < 7 ? 8 : 1, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
+    extra: bot.diceCount < 7 ? 7 : 1, empower: bot.diceCount < 7 ? 8 : 1,
+    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
     shield: 2.5, freeze: 4, counter: 3.5, vampire: 3.5, mirror: 3, poison: 4, bolt: 4, fate: 4,
     lucky: 4, heal: 3.5, sharpen: 3.5, stoneskin: 3, bloodlust: 3, shatter: 3, weaken: 3,
     cleanse: 2, wisdom: 2.5, flip: 2.5, reroll: 2,
@@ -608,6 +634,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     fate: () => { const w = weakest(); return w !== null && bot.dice[w] <= 3; },
     extra: () => bot.diceCount + bot.curse < MAX_DICE,
     empower: () => bot.diceCount + bot.curse < MAX_DICE - 1,
+    muscle: () => true, hide: () => true, fortune: () => true, medic: () => true, runes: () => true,
     curse: () => n >= 5,
     rage: () => atk() >= 6,
     shield: () => def() >= 9,
@@ -670,15 +697,37 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
   }
 }
 
+// Szerencse kovácsa: a leggyengébb harci kockát újradobja
+function botFortune(bot) {
+  for (let k = 0; k < abil(bot, 'fortune'); k++) {
+    // három egyforma kockás sorból nem dob újra (a bónusz elveszne)
+    const sameRow = r => { const v = rowVals(bot, r); return v.length === 3 && v.every(x => x === v[0]); };
+    const f = [1, 2].filter(r => !sameRow(r)).flatMap(r => [0, 1, 2].map(k => bot.slots[r * 3 + k])).filter(x => x !== null);
+    if (!f.length) return;
+    const w = f.reduce((x, y) => (bot.dice[y] < bot.dice[x] ? y : x));
+    if (bot.dice[w] <= 3) bot.dice[w] = rollDie();
+  }
+}
+
 // A tálcán maradt legnagyobb kockát átviszi a következő körre
 function botKeep(bot) {
   const spare = trayDice(bot);
   if (spare.length) bot.keep = [spare.reduce((x, y) => (bot.dice[y] > bot.dice[x] ? y : x))];
+  // Medikus: ha nincs szabad kocka, a leggyengébb harci kockát viszi át a gyógyulásért
+  else if (abil(bot, 'medic')) {
+    const f = [...ATTACK_CELLS, ...DEFENSE_CELLS].filter(c => bot.slots[c] !== null);
+    if (f.length) {
+      const cell = f.reduce((x, y) => (bot.dice[bot.slots[y]] < bot.dice[bot.slots[x]] ? y : x));
+      bot.keep = [bot.slots[cell]];
+      bot.slots[cell] = null;
+    }
+  }
 }
 
 // Egyszerű bot (ellenfél-modell)
 function botPlan(bot, opp) {
   botPlace(bot, botDefaultQueue(bot, opp));
+  botFortune(bot);
   botPlayCards(bot, opp, 'wants');
   botKeep(bot);
 }
@@ -703,6 +752,7 @@ function botWorth(p, o) {
   v += p.curses.reduce((s, c) => s + c.n * CURSE_DMG * c.left, 0); // még járó Átok-sebzés
   v += NUM.poison * o.poison;                                                // az ellenfélen lévő Méreg
   v += W.rune * p.rune;
+  v += 10 * abil(p, 'muscle') + 8 * abil(p, 'hide') + 6 * abil(p, 'fortune') + 8 * abil(p, 'medic') + 10 * abil(p, 'runes');
   v += (p.carry || []).reduce((s, x) => s + W.carry * x, 0);
   return v;
 }
@@ -749,6 +799,7 @@ function botPlanSmart(G, bi) {
   for (const opt of opts) {
     const b = clonePlayer(bot);
     botPlace(b, opt.queue);
+    botFortune(b);
     botPlayCards(b, opp, opt.policy, opt.mask);
     botKeep(b);
     if (spent(b) > b.mana + rowTotal(b, 0) + pactMana(b)) continue;
@@ -766,6 +817,7 @@ function botPlanSmart(G, bi) {
 
   // a választott terv végrehajtása (a véletlen hatások itt újra dobódnak, így nincs csalás)
   botPlace(bot, best.queue);
+  botFortune(bot);
   botPlayCards(bot, opp, best.policy, best.mask);
   botKeep(bot);
 }
@@ -886,6 +938,7 @@ function onView(v) {
       carried: [...(me.carried || [])],
       played: [...me.played],
       hand: [...me.hand],
+      fortuneUsed: 0,
     };
     ui.selected = 0;
     ui.targeting = null;
@@ -1182,6 +1235,15 @@ function playCard(uid) {
 
 function targetDie(die) {
   const p = W;
+  if (ui.targeting === 'fortune') {
+    if (onMana(p, die)) return flash('A mana sorban lévő kockát nem dobhatod újra.');
+    const old = p.dice[die];
+    p.dice[die] = rollDie();
+    p.fortuneUsed++;
+    ui.targeting = null;
+    render();
+    return flash(`🎯 Szerencse kovácsa: ${old} → ${p.dice[die]}`);
+  }
   const idx = p.hand.findIndex(c => c.uid === ui.targeting);
   if (idx < 0) { ui.targeting = null; return render(); }
   const card = p.hand[idx];
@@ -1329,6 +1391,7 @@ function buildSides() {
 
   el.addEventListener('click', e => {
     if (!canEdit()) return;
+    if (e.target.closest('[data-fortune]')) return useFortune();
     const cardEl = e.target.closest('.card');
     if (cardEl) {
       const uid = +cardEl.dataset.uid;
@@ -1411,12 +1474,35 @@ function dieHtml(value, idx, o = {}) {
 }
 const backHtml = (rolling = false) => `<div class="die back${rolling ? ' rolling' : ''}">?</div>`;
 
+// A játékos képességei a neve alatt; a Szerencse kovácsa itt használható
+function abilityChips(p, isMe) {
+  const ab = p.abilities || {};
+  return ABILITY_TYPES.filter(t => ab[t]).map(t => {
+    const c = CARDS[t];
+    const n = ab[t] > 1 ? ` ×${ab[t]}` : '';
+    if (t === 'fortune' && isMe && V.phase === 'place' && canEdit() && W) {
+      const left = ab[t] - (W.fortuneUsed || 0);
+      return `<span class="chip ability usable${left ? '' : ' spent'}" data-fortune="1" data-tip="<b>${c.name}</b><br>${esc(c.text)}">${c.glyph} ${c.name}: ${left ? `újradobás (${left})` : 'elhasználva'}</span>`;
+    }
+    return `<span class="chip ability" data-tip="<b>Képesség: ${c.name}</b><br>${esc(c.text)}">${c.glyph} ${c.name}${n}</span>`;
+  }).join('');
+}
+
+function useFortune() {
+  if (!canEdit() || !W) return;
+  const left = abil(V.players[ME], 'fortune') - (W.fortuneUsed || 0);
+  if (left <= 0) return flash('Ebben a körben már használtad a Szerencse kovácsát.');
+  ui.targeting = ui.targeting === 'fortune' ? null : 'fortune';
+  render();
+}
+
 function cardHtml(card, extraCls = '') {
   const c = CARDS[card.type];
+  if (c.ability) extraCls += ' ability';
   return `<div class="card t-${c.theme} ${extraCls}" data-uid="${card.uid}" title="${esc(c.name)}: ${esc(c.text)}">
     <div class="card-top"><span class="card-name${c.name.split(' ').some(w => w.length >= 14) ? ' long' : ''}">${c.name}</span></div>
     <div class="card-art">${cardArt(card.type)}<span class="card-cost" title="Mana költség">${c.cost}</span></div>
-    <div class="card-text">${c.text}</div>
+    <div class="card-text">${c.ability ? '<span class="ability-tag">Képesség</span> ' : ''}${c.text}</div>
   </div>`;
 }
 const cardBackHtml = () => '<div class="card back"><span>✦</span></div>';
@@ -1542,6 +1628,7 @@ function render() {
       `<span class="chip" data-tip="${TIPS.dice}">🎲 ${p.diceCount} kocka</span>` +
       (isMe && p.carry && p.carry.length ? `<span class="chip keep" data-tip="${TIPS.keep}">📦 Átvitt kocka: ${p.carry.join(', ')}</span>` : '') +
       (p.rune ? `<span class="chip rune" data-tip="${TIPS.rune}">💠 Manarúna: +${p.rune}/kör</span>` : '') +
+      abilityChips(p, isMe) +
       (p.curse ? `<span class="chip curse" data-tip="${TIPS.curse}">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek (még ${p.curseLeft} kör)</span>` : '') +
       (p.poison ? `<span class="chip poison" data-tip="${TIPS.poison}">🐍 Mérgezett: még ${p.poison} kör</span>` : '') +
       (status ? `<span class="chip status">${status}</span>` : '');
@@ -1664,7 +1751,7 @@ function renderCenter() {
         msg.innerHTML = `✔ <b>Leadtad a lépésed</b><br><small>${V.submitted[OPP()] ? 'Mindjárt jön a felfedés…' : `Várakozás: ${esc(opp.name)} még gondolkodik…`}</small>`;
       } else if (ui.targeting !== null) {
         const card = W && W.hand.find(c => c.uid === ui.targeting);
-        msg.innerHTML = `🎯 <b>${card ? cardName(card) : ''}</b><br><small>Kattints egy kockára (a mana sorban lévőkre nem lehet). Esc: mégse.</small>`;
+        msg.innerHTML = `🎯 <b>${ui.targeting === 'fortune' ? 'Szerencse kovácsa' : card ? cardName(card) : ''}</b><br><small>Kattints egy kockára (a mana sorban lévőkre nem lehet). Esc: mégse.</small>`;
       } else {
         const left = W ? trayDice(W).length : 0;
         msg.innerHTML = `🎲 <b>Te jössz</b><br><small>Helyezd el a kockáidat, játssz ki lapokat, majd kattints a <b>Kör vége</b> gombra.</small>` +
@@ -2023,7 +2110,7 @@ function drawRing(rowEl, bonus) {
   ring.dataset.b = key;
   ring.removeAttribute('hidden');
   ring.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  ring.classList.toggle('same', bonus > FULL_ROW_BONUS);
+  ring.classList.toggle('same', bonus >= FULL_ROW_BONUS + SAME_ROW_BONUS);
   ring.innerHTML = `<rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="13" pathLength="100"${fresh ? ' class="draw"' : ''}/>`;
 }
 
