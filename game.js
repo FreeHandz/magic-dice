@@ -125,15 +125,19 @@ function addEvent(G, player, amount) {
   if (G.events.length > 12) G.events.shift();
 }
 
+// Átok: ennyi sebzés kockánként, minden kör elején
+const CURSE_DMG = 3;
+
 function startRound(G) {
   const P = G.players;
   const hits = [0, 0];
   P.forEach((p, i) => {
     if (!p.curse) return;
     const o = P[1 - i];
-    o.hp = Math.max(0, o.hp - p.curse);
-    hits[1 - i] += p.curse;
-    G.log.unshift(`${G.round}. kör eleje: ${p.name} Átka → ${o.name} −${p.curse} (${o.hp})`);
+    const dmg = CURSE_DMG * p.curse;
+    o.hp = Math.max(0, o.hp - dmg);
+    hits[1 - i] += dmg;
+    G.log.unshift(`${G.round}. kör eleje: ${p.name} Átka → ${o.name} −${dmg} (${o.hp})`);
   });
   P.forEach((p, i) => {
     if (p.poison <= 0) return;
@@ -1207,7 +1211,7 @@ function render() {
     }
     el.querySelector('.chips').innerHTML =
       `<span class="chip">🎲 ${p.diceCount} kocka</span>` +
-      (p.curse ? `<span class="chip curse">☠ Átok: −${p.curse}/kör az ellenfélnek</span>` : '') +
+      (p.curse ? `<span class="chip curse">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek</span>` : '') +
       (p.poison ? `<span class="chip poison">🐍 Mérgezett: még ${p.poison} kör</span>` : '') +
       (status ? `<span class="chip status">${status}</span>` : '');
 

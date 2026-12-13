@@ -15,7 +15,7 @@ const CARDS = {
   rage:      { name: 'Düh',            cost: 4,  glyph: '🔥', theme: 'fire',   kind: 'reveal',
                text: 'A támadásod megduplázódik ebben a körben.' },
   curse:     { name: 'Átok',           cost: 3,  glyph: '💀', theme: 'shadow', kind: 'reveal',
-               text: 'Tegyél rá kockákat. Minden kör elején az ellenfél annyit sebződik, ahány kocka rajta van. A kockák végleg kikerülnek a dobásodból.' },
+               text: 'Tegyél rá kockákat. Minden kör elején az ellenfél kockánként 3-at sebződik. A kockák végleg kikerülnek a dobásodból.' },
   extra:     { name: 'Plusz kocka',    cost: 6,  glyph: '🎲', theme: 'gold',   kind: 'reveal',
                text: 'A következő körtől végleg eggyel több kockával dobsz.' },
 
