@@ -12,7 +12,9 @@ const MAX_DICE = 9; // legfeljebb ennyi kocka (az Átkon lévőkkel együtt)
 const FULL_ROW_BONUS = 3;  // 3 kocka egy sorban
 const SAME_ROW_BONUS = 3;  // ...és mindhárom egyforma
 const START_DICE = 5;
-const DRAFT_SIZE = 3;
+const DRAFT_FIRST = 3; // az első körben ennyi lapot kap mindenki
+const DRAFT_SIZE = 2;  // utána körönként ennyit
+const draftSize = round => (round === 1 ? DRAFT_FIRST : DRAFT_SIZE);
 const HAND_LIMIT = 5;
 const BOT = 1;
 
@@ -202,9 +204,11 @@ function checkOver(G) {
 
 // Draft: egy körben minden lapfajtából csak egy kerül a két csomagba
 function startDraft(G) {
-  const types = shuffle([...CARD_TYPES]).slice(0, DRAFT_SIZE * 2);
+  const n = draftSize(G.round);
+  const types = shuffle([...CARD_TYPES]).slice(0, n * 2);
   G.draft = {
-    packs: [types.slice(0, DRAFT_SIZE).map(makeCard), types.slice(DRAFT_SIZE).map(makeCard)],
+    packs: [types.slice(0, n).map(makeCard), types.slice(n).map(makeCard)],
+    size: n,
     pick: 1,
     choice: [null, null],
   };
@@ -517,7 +521,7 @@ function viewFor(G, i) {
     round: G.round,
     phase: G.phase,
     players,
-    draft: d ? { pack: d.packs[i], pick: d.pick, chosen: d.choice[i], oppChosen: d.choice[1 - i] !== null } : null,
+    draft: d ? { pack: d.packs[i], pick: d.pick, size: d.size, chosen: d.choice[i], oppChosen: d.choice[1 - i] !== null } : null,
     submitted: G.submitted,
     ready: G.ready,
     last: G.last,
@@ -556,12 +560,16 @@ function botWorstCard(bot) {
   return bot.hand.reduce((w, c) => (botCardValue(bot, c) < botCardValue(bot, w) ? c : w));
 }
 
-// Elhelyezés + lapok kijátszása
-function botPlan(bot, opp) {
-  const n = bot.dice.length;
+// Kockák elhelyezése: queue[k] = a k. legnagyobb kocka sora (0 mana, 1 támadás, 2 védekezés, -1 tálca)
+function botPlace(bot, queue) {
   const order = bot.dice.map((_, i) => i).sort((x, y) => bot.dice[y] - bot.dice[x]);
+  const used = [0, 0, 0];
+  queue.forEach((row, k) => { if (row >= 0 && k < order.length && used[row] < 3) bot.slots[row * 3 + used[row]++] = order[k]; });
+}
 
-  // a két legértékesebb lap árára gyűjt
+// Az egyszerű bot elosztása (ezt használja ellenfél-modellként is)
+function botDefaultQueue(bot, opp) {
+  const n = bot.dice.length;
   const wanted = [...bot.hand].sort((x, y) => botCardValue(bot, y) - botCardValue(bot, x))
     .slice(0, 2).reduce((s, c) => s + cost(c), 0);
   const need = wanted - bot.mana;
@@ -570,22 +578,18 @@ function botPlan(bot, opp) {
   let a, d;
   if (bot.hp <= opp.hp - 8) { d = Math.min(3, Math.ceil(rest / 2)); a = Math.min(3, rest - d); }
   else { a = Math.min(3, Math.ceil(rest / 2)); d = Math.min(3, rest - a); }
-  // 3 kocka esetén a teli sor bónusza miatt egy sorba rakja őket
   if (rest === 3 && Math.random() < 0.5) { if (a >= d) { a = 3; d = 0; } else { d = 3; a = 0; } }
   let left = n - m - a - d;
   while (left > 0 && m < 3) { m++; left--; }
-
   const fight = [];
-  let ra = a, rd = d;
-  while (ra || rd) {
-    if (ra) { fight.push(1); ra--; }
-    if (rd) { fight.push(2); rd--; }
-  }
+  while (a || d) { if (a) { fight.push(1); a--; } if (d) { fight.push(2); d--; } }
   const manaQ = Array(m).fill(0);
-  const queue = need > 3 ? [...manaQ, ...fight] : [...fight, ...manaQ];
-  const used = [0, 0, 0];
-  queue.forEach((row, k) => { bot.slots[row * 3 + used[row]++] = order[k]; });
+  return need > 3 ? [...manaQ, ...fight] : [...fight, ...manaQ];
+}
 
+// Lapok kijátszása. policy: 'wants' (szabályok szerint), 'all', 'random' (mask szerint), 'none'
+function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
+  const n = bot.dice.length;
   let avail = bot.mana + rowTotal(bot, 0);
   const fightDice = () => [...ATTACK_CELLS, ...DEFENSE_CELLS].map(c => bot.slots[c]).filter(x => x !== null);
   const weakest = () => {
@@ -623,7 +627,7 @@ function botPlan(bot, opp) {
 
   // Vérpakt: ha van elég életereje és van mire költeni, előbb ezt játssza ki
   const pact = bot.hand.find(c => c.type === 'bloodpact');
-  if (pact && bot.hp > 20 && bot.hand.some(c => c.type !== 'bloodpact' && cost(c) > avail)) {
+  if (policy !== 'none' && pact && bot.hp > 20 && bot.hand.some(c => c.type !== 'bloodpact' && cost(c) > avail)) {
     bot.hand.splice(bot.hand.indexOf(pact), 1);
     bot.played.push({ ...pact, locked: true });
     avail += 4;
@@ -632,8 +636,11 @@ function botPlan(bot, opp) {
   const hand = [...bot.hand].sort((x, y) => botCardValue(bot, y) - botCardValue(bot, x));
   for (const card of hand) {
     if (avail < cost(card)) continue;
+    if (policy === 'none') continue;
+    if (policy === 'random' && !(mask[card.uid] ?? (mask[card.uid] = Math.random() < 0.5))) continue;
     const want = wants[card.type];
-    if (want && !want()) continue;
+    if (policy !== 'random' && policy !== 'all' && want && !want()) continue;
+    if (policy === 'all' && ['vision', 'capsule', 'second', 'bloodpact'].includes(card.type)) continue;
     bot.hand.splice(bot.hand.indexOf(card), 1);
     bot.played.push(card);
     avail -= cost(card);
@@ -657,9 +664,105 @@ function botPlan(bot, opp) {
       }
     }
   }
-  // a tálcán maradt legnagyobb kockát átviszi a következő körre
+}
+
+// A tálcán maradt legnagyobb kockát átviszi a következő körre
+function botKeep(bot) {
   const spare = trayDice(bot);
   if (spare.length) bot.keep = [spare.reduce((x, y) => (bot.dice[y] > bot.dice[x] ? y : x))];
+}
+
+// Egyszerű bot (ellenfél-modell)
+function botPlan(bot, opp) {
+  botPlace(bot, botDefaultQueue(bot, opp));
+  botPlayCards(bot, opp, 'wants');
+  botKeep(bot);
+}
+
+// ---------------------------------------------------------------------
+// Erős bot: jelölt tervek kipróbálása szimulációval.
+// Az ellenfél rejtett kockáit és lapjait nem nézi meg: véletlenszerű becslésekkel számol.
+// ---------------------------------------------------------------------
+const BOT_CFG = { candidates: 120, samples: 16 };
+const BOT_W = { mana: 0.9, manaOver: 0.3, card: 0.5, cardCost: 0.1, die: 7, rune: 2.5, carry: 0.6 };
+
+const clonePlayer = p => JSON.parse(JSON.stringify(p));
+
+// Egy játékos helyzetének értéke (életpontban mérve), o az ellenfele
+function botWorth(p, o) {
+  const W = BOT_W;
+  let v = p.hp;
+  v += Math.min(p.mana, 12) * W.mana + Math.max(0, p.mana - 12) * W.manaOver;
+  v += p.hand.reduce((s, c) => s + W.card + W.cardCost * cost(c), 0);
+  v += W.die * (p.diceCount + p.curse - 5);
+  v += p.curses.reduce((s, c) => s + c.n * CURSE_DMG * c.left, 0); // még járó Átok-sebzés
+  v += 2 * o.poison;                                                // az ellenfélen lévő Méreg
+  v += W.rune * p.rune;
+  v += (p.carry || []).reduce((s, x) => s + W.carry * x, 0);
+  return v;
+}
+
+// Véletlen jelölt terv
+function botRandomOpt(n) {
+  const queue = [];
+  const cap = [3, 3, 3];
+  const weights = [Math.random(), Math.random() + 0.3, Math.random() + 0.3];
+  const total = weights.reduce((x, y) => x + y);
+  for (let k = 0; k < n; k++) {
+    let r = Math.random() * total, row = 0;
+    while (row < 2 && (r -= weights[row]) > 0) row++;
+    if (!cap[row]) row = [0, 1, 2].find(x => cap[x]) ?? -1;
+    if (row >= 0) cap[row]--;
+    queue.push(row);
+  }
+  // néha a sor elejére a legnagyobbakat a támadásba/védekezésbe rendezi
+  if (Math.random() < 0.5) queue.sort((x, y) => (x === 0) - (y === 0));
+  const policy = ['wants', 'wants', 'all', 'random', 'random', 'none'][Math.floor(Math.random() * 6)];
+  return { queue, policy, mask: {} };
+}
+
+function botPlanSmart(G, bi) {
+  const bot = G.players[bi], opp = G.players[1 - bi];
+  const n = bot.dice.length;
+  const opts = [{ queue: botDefaultQueue(bot, opp), policy: 'wants', mask: {} }];
+  for (let k = 0; k < BOT_CFG.candidates; k++) opts.push(botRandomOpt(n));
+
+  // az ellenfél lehetséges lépései (rejtett adatok nélkül)
+  const samples = [];
+  for (let s = 0; s < BOT_CFG.samples; s++) {
+    const o = clonePlayer(opp);
+    const carried = o.carried || [];
+    o.dice = o.dice.map((v, i) => (carried.includes(i) ? v : rollDie()));
+    o.hand = Array.from({ length: opp.hand.length + (opp.prePlayed || []).length }, drawCard);
+    o.prePlayed = [];
+    o.slots = Array(9).fill(null); o.played = []; o.curseDice = []; o.keep = [];
+    botPlan(o, bot);
+    samples.push(o);
+  }
+
+  let best = null, bestScore = -Infinity;
+  for (const opt of opts) {
+    const b = clonePlayer(bot);
+    botPlace(b, opt.queue);
+    botPlayCards(b, opp, opt.policy, opt.mask);
+    botKeep(b);
+    if (spent(b) > b.mana + rowTotal(b, 0) + pactMana(b)) continue;
+    let score = 0;
+    for (const o of samples) {
+      const P = bi === 0 ? [clonePlayer(b), clonePlayer(o)] : [clonePlayer(o), clonePlayer(b)];
+      const g = { round: G.round, phase: 'place', players: P, log: [], events: [], eventSeq: 0, ready: [true, true], submitted: [true, true], winner: null };
+      resolve(g);
+      const me = P[bi], op = P[1 - bi];
+      if (g.phase === 'over') score += g.winner === bi ? 1000 : g.winner === 'draw' ? 0 : -1000;
+      score += botWorth(me, op) - botWorth(op, me);
+    }
+    if (score > bestScore) { bestScore = score; best = opt; }
+  }
+
+  // a választott terv végrehajtása (a véletlen hatások itt újra dobódnak, így nincs csalás)
+  botPlace(bot, best.queue);
+  botPlayCards(bot, opp, best.policy, best.mask);
+  botKeep(bot);
 }
 
 // A bot minden helyzetben megteszi a magáét
@@ -675,7 +778,7 @@ function botAct(G) {
       continue;
     }
     if (G.phase === 'place' && !G.submitted[BOT]) {
-      botPlan(bot, opp);
+      botPlanSmart(G, BOT);
       G.submitted[BOT] = true;
       if (G.submitted.every(Boolean)) resolve(G);
       continue;
@@ -1513,7 +1616,7 @@ function renderOverlay() {
 
   const d = V.draft;
   const opp = V.players[OPP()].name;
-  document.getElementById('draft-title').textContent = `${V.round}. kör — kártyahúzás (${d.pick}/${DRAFT_SIZE})`;
+  document.getElementById('draft-title').textContent = `${V.round}. kör — kártyahúzás (${d.pick}/${d.size})`;
   document.getElementById('draft-sub').textContent = d.chosen !== null
     ? `Várakozás: ${opp} még választ…`
     : d.pick > 1
@@ -1935,7 +2038,7 @@ const TIPS = {
   played: '<b>Kijátszott lapok</b><br>Az azonnali lapok (pl. Újradobás) már hatottak. A többi a felfedéskor hat. Kattintással visszaveheted, amíg le nem adod a kört.',
   hand: `<b>Kéz</b><br>Legfeljebb ${HAND_LIMIT} lap lehet nálad. A többletet a húzás után el kell dobnod. A ki nem játszott lapok megmaradnak.`,
   rules: `<b>Szabályok röviden</b><br>
-    • Minden kör elején 3 lapot húztok: választasz egyet, a többit továbbadod.<br>
+    • Az első körben 3, utána minden kör elején 2 lapot húztok: választasz egyet, a többit továbbadod.<br>
     • Ezután dobsz, és a kockákat a mana, támadás és védekezés sorba teszed. Lapokat is kijátszhatsz.<br>
     • Mindketten egyszerre lépnek, és a lépések a felfedésig rejtve maradnak.<br>
     • Sebzés = támadás − az ellenfél védekezése.<br>

@@ -14,7 +14,7 @@ Böngészős kockapárbaj varázslatokkal. Bot ellen vagy online, egy barátod e
 
 ## Játék
 
-- Minden kör elején draft: 3 lapot húzol, egyet megtartasz, a többit továbbadod.
+- Minden kör elején draft: az első körben 3, utána 2 lapot húzol; egyet megtartasz, a többit továbbadod.
 - 5 kockával dobsz, és a kockákat a 3x3-as rácsra teszed:
   - felső sor: mana
   - középső sor: támadás
