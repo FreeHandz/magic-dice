@@ -835,3 +835,9 @@ header { position: relative; align-items: center; }
 }
 .dmg.blocked { color: #9ae6b4; font-size: 1.6rem; }
 .mana-badge.bump { display: inline-flex; }
+
+/* ---- 3. bővítés ---- */
+.die.peeked { opacity: 0.85; box-shadow: 0 0 0 2px #c49bff, 0 0 12px #9f7aea88; cursor: default; }
+.peek-label { font-size: 1.3rem; margin-right: 4px; }
+.chip.rune { background: #2c5282; color: #bee3f8; }
+.keep-zone { flex-wrap: wrap; }
