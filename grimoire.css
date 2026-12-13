@@ -16,10 +16,15 @@
   --parch: #efe4c8;
   --parch-2: #e2d0a6;
   --parch-edge: #c9ad78;
-  --ink: #2a1c10;
-  --ink-2: #4a3520;
-  --ink-muted: #806648;
-  --rubric: #9c3418;
+  --ink: #1a0f06;
+  --ink-2: #2b1c0e;
+  --ink-muted: #4f3a24;
+  --rubric: #75200a;
+  /* pergamenen olvasható, sötétebb színek */
+  --on-atk: #7a1e0e;
+  --on-def: #234a29;
+  --on-mana: #193f66;
+  --on-danger: #821a0b;
 
   --gold: #c9a24a;
   --gold-hi: #efd894;
@@ -404,7 +409,7 @@ h1 {
 .status-card, .log-box, .help, .score, .clash-line {
   background:
     var(--fibers),
-    radial-gradient(ellipse at 50% 45%, #f4ebd3 40%, #e6d4ac 85%, #d2b886 100%);
+    radial-gradient(ellipse at 50% 45%, #f5edd7 40%, #ebdcb8 85%, #ddc697 100%);
   color: var(--ink);
   border-radius: 2px;
   border: 1px solid #a88a58;
@@ -428,14 +433,14 @@ h1 {
 .status-card[data-phase="reveal"]::before { background: var(--gold-dk); }
 .status-card[data-phase="over"]::before { display: none; }
 .status-card b { font-family: var(--display); font-size: 1.2rem; color: var(--ink); }
-.status-card small { color: var(--ink-muted); font-size: 0.9rem; }
+.status-card small { color: var(--ink-2); font-size: 0.92rem; font-weight: 500; }
 .status-card .gl { color: var(--rubric); }
-.msg-warn { color: #8a4210; font-size: 0.9rem; font-style: italic; }
+.msg-warn { color: #6e300a; font-size: 0.9rem; font-style: italic; }
 .msg-opp { color: var(--ink-muted); border-top: 1px solid #7a5a3433; font-size: 0.88rem; }
 .status-card .notice { color: var(--rubric); }
-.message .caption .a { color: var(--attack); }
-.message .caption .d { color: var(--defense); }
-.message .caption .hurt { color: var(--danger); }
+.message .caption .a { color: var(--on-atk); }
+.message .caption .d { color: var(--on-def); }
+.message .caption .hurt { color: var(--on-danger); }
 
 .box-title {
   font-family: var(--display);
@@ -451,40 +456,40 @@ h1 {
 }
 .box-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #9c341866, transparent); }
 
-.log-box .log { color: var(--ink-2); font-size: 0.9rem; }
+.log-box .log { color: var(--ink-2); font-size: 0.92rem; font-weight: 500; }
 .log-round { border-top: 1px solid #7a5a3426; }
 .log-round summary { color: var(--ink); font-family: var(--display); font-size: 1rem; }
 .log-round:not([open]) summary { color: var(--ink-muted); }
-.log-round li.start { color: #5a3d22; }
+.log-round li.start { color: #3a2614; }
 .log-round li.minor { color: var(--ink-muted); }
 .log-round li.sum { color: var(--ink); }
-.log-round .hurt { color: var(--danger); }
-.log-round .heal { color: var(--defense); }
+.log-round .hurt { color: var(--on-danger); }
+.log-round .heal { color: var(--on-def); }
 .log-round .ico { color: var(--ink-muted); }
 .log-cards { color: var(--ink-muted); }
 .tag { background: #7a5a3420; color: var(--ink-2); border-radius: 2px; }
 
-.help { color: var(--ink-2); font-size: 0.88rem; }
+.help { color: var(--ink-2); font-size: 0.9rem; font-weight: 500; }
 .help summary { font-family: var(--display); font-size: 1rem; color: var(--rubric); }
 kbd { background: #fbf5e6; color: var(--ink); border: 1px solid #a88a58; box-shadow: 0 1px 0 #a88a58; border-radius: 2px; font-family: var(--serif); }
 
 .score-table { font-size: 0.92rem; }
 .score-table thead th { border-bottom: 1px solid #7a5a3455; font-family: var(--display); font-size: 1rem; }
-.score-table thead th.me { color: #2c6a5a; }
-.score-table thead th.opp { color: #9a4a1e; }
+.score-table thead th.me { color: #1d5244; }
+.score-table thead th.opp { color: #7a3510; }
 .score-table thead th small, .score-table tbody th { color: var(--ink-muted); }
 .score-table tbody tr + tr { border-top: 1px solid #7a5a341f; }
 .score-table b { font-family: var(--display); font-size: 1.2rem; }
-.score-table .a { color: var(--attack); }
-.score-table .d, .score-table .heal { color: var(--defense); }
-.score-table .m { color: var(--mana); }
-.score-table .hurt { color: var(--danger); }
+.score-table .a { color: var(--on-atk); }
+.score-table .d, .score-table .heal { color: var(--on-def); }
+.score-table .m { color: var(--on-mana); }
+.score-table .hurt { color: var(--on-danger); }
 .score-table .zero, .score .zero { color: var(--ink-muted); }
 .mini-chip { background: #7a5a341a; border-radius: 2px; color: var(--ink-2); }
 .score-effects { color: var(--ink-2); border-top: 1px solid #7a5a3433; }
 .clash-line { color: var(--ink); }
-.clash-line .a { color: var(--attack); }
-.clash-line .d { color: var(--defense); }
+.clash-line .a { color: var(--on-atk); }
+.clash-line .d { color: var(--on-def); }
 .clash-line.effect { color: var(--ink-2); }
 
 /* ---------- Lapok: pergamen kártyák ---------- */
@@ -574,7 +579,7 @@ kbd { background: #fbf5e6; color: var(--ink); border: 1px solid #a88a58; box-sha
   border: 1px solid #f3e9cf;
   box-shadow: 0 0 0 1px #1c3b5a, 0 2px 3px #000a;
 }
-.card-text { color: #3a2716; text-align: center; font-size: 0.8rem; hyphens: manual; }
+.card-text { color: #1f1409; font-weight: 500; text-align: center; font-size: 0.8rem; hyphens: manual; }
 
 .card.ability {
   border: 1px solid #4a3520;
