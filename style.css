@@ -645,3 +645,83 @@ header { position: relative; align-items: center; }
   .side[data-player="0"] { order: 1; }
   .side[data-player="1"] { order: -1; }
 }
+
+/* ---- Sorbónusz: animált keret ---- */
+.row { position: relative; }
+.row-ring {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 2;
+}
+.row-ring[hidden] { display: none; }
+.row-ring rect {
+  fill: none;
+  stroke: color-mix(in srgb, var(--rc) 40%, white);
+  stroke-width: 3;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 6px var(--rc));
+}
+.row-ring.same rect {
+  stroke: #f6e05e;
+  filter: drop-shadow(0 0 8px #f6e05e);
+}
+.row-ring rect.draw { animation: ring-draw 0.7s ease-out, ring-glow 1.2s ease-out 0.7s; }
+@keyframes ring-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes ring-glow { 0% { stroke-width: 6; } 100% { stroke-width: 3; } }
+
+.row-val { position: relative; line-height: 1; }
+.row-val .bonus {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #f6e05e;
+  margin-top: 3px;
+  animation: pop 0.4s;
+}
+
+/* ---- Átvitel ---- */
+.row.keep { --rc: #d69e2e; }
+.keep-zone {
+  grid-column: 2 / 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 64px;
+  padding: 4px;
+  border: 2px dashed color-mix(in srgb, var(--rc) 55%, transparent);
+  border-radius: 10px;
+}
+.side.interactive .keep-zone { cursor: pointer; }
+.keep-zone.over { background: color-mix(in srgb, var(--rc) 35%, transparent); }
+.die.carried { box-shadow: 0 0 0 3px #f6ad55, 0 4px 10px #0006; }
+.die.carried::before {
+  content: '📦';
+  position: absolute;
+  top: -10px; right: -10px;
+  font-size: 0.8rem;
+}
+.chip.keep { background: #744210; color: #fefcbf; }
+
+/* ---- Súgó (tooltip) ---- */
+#tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 300px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #120d22f2;
+  border: 1px solid #b794f466;
+  box-shadow: 0 8px 24px #000a;
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+#tip[hidden] { display: none; }
+#tip b { color: #d6bcfa; }
+#tip i { color: var(--muted); }
+[data-tip] { cursor: help; }
+.side.interactive .row-label[data-tip], .side.interactive .keep-zone, .tray[data-tip] { cursor: pointer; }
+.rules-btn { cursor: help; }

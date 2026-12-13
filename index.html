@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Magic Dice</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header>
     <h1>Magic Dice</h1>
     <div id="round" class="round"></div>
     <span id="conn" class="conn" hidden></span>
+    <button id="btn-rules" class="btn small-btn rules-btn" aria-label="Szabályok">? Szabályok</button>
     <button id="btn-leave" class="btn small-btn">Menü</button>
   </header>
 
@@ -28,7 +29,8 @@
       <p class="hint">
         Kattints egy kockára, majd egy mezőre (vagy húzd át).<br>
         Lehelyezett kockára kattintva visszakerül a tálcára.<br>
-        1 / 2 / 3 / 4: kiválasztott kocka a mana / támadás / védekezés / Átok sorba<br>
+        1 / 2 / 3 / 4 / 5: kiválasztott kocka a mana / támadás / védekezés / Átok / Átvitel sorba<br>
+        Vidd az egeret egy elemre: megjelenik a hozzá tartozó szabály.<br>
         Kézben lévő lapra kattintva kijátszod, kijátszottra kattintva visszaveszed.<br>
         Szóköz / Enter: kör vége · következő kör
       </p>
@@ -84,7 +86,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="cards.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <script src="cards.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>

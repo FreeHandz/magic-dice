@@ -19,9 +19,11 @@ Böngészős kockapárbaj varázslatokkal. Bot ellen vagy online, egy barátod e
   - felső sor: mana
   - középső sor: támadás
   - alsó sor: védekezés
+- Teli sor (3 kocka): +3. Ha a három kocka egyforma: még +3.
+- Egy kockát átvihetsz a következő körre: ott plusz kockaként, ugyanazzal az értékkel kapod meg.
 - A lapokat manából játszod ki.
 - A kör végén mindkét oldal felfedi a lépéseit, és ekkor számolódik a sebzés.
-- Mindkét játékos 40 életponttal indul. Az nyer, aki előbb nullára viszi az ellenfele életpontját.
+- Mindkét játékos 50 életponttal indul. Az nyer, aki előbb nullára viszi az ellenfele életpontját.
 
 ## Helyi futtatás
 

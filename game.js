@@ -7,7 +7,9 @@
 //  - Munkapéldány (W): a saját kör szerkesztése (kockák, lapok) a "Kör vége" előtt.
 
 // ---- Szabályok ----
-const MAX_HP = 40;
+const MAX_HP = 50;
+const FULL_ROW_BONUS = 3;  // 3 kocka egy sorban
+const SAME_ROW_BONUS = 3;  // ...és mindhárom egyforma
 const START_DICE = 5;
 const DRAFT_SIZE = 3;
 const HAND_LIMIT = 5;
@@ -19,6 +21,7 @@ const ROWS = [
   { key: 'defense', label: 'Védekezés', ico: '🛡' },
 ];
 const CURSE_ROW = 3;
+const KEEP_ROW = 4;
 const MANA_CELLS = [0, 1, 2];
 const ATTACK_CELLS = [3, 4, 5];
 const DEFENSE_CELLS = [6, 7, 8];
@@ -45,11 +48,16 @@ const kindOf = c => CARDS[c.type].kind;
 const cardName = c => CARDS[c.type].name;
 const sumCells = (p, cells) => cells.reduce((s, k) => s + (p.slots[k] === null ? 0 : p.dice[p.slots[k]]), 0);
 const rowSum = (p, r) => sumCells(p, [0, 1, 2].map(c => r * 3 + c));
+// Teli sor: +3, ha mindhárom kocka egyforma: még +3
+const bonusOf = vals => (vals.length < 3 ? 0 : FULL_ROW_BONUS + (vals.every(v => v === vals[0]) ? SAME_ROW_BONUS : 0));
+const rowVals = (p, r) => [0, 1, 2].map(c => p.slots[r * 3 + c]).filter(d => d !== null).map(d => p.dice[d]);
+const rowBonus = (p, r) => bonusOf(rowVals(p, r));
+const rowTotal = (p, r) => rowSum(p, r) + rowBonus(p, r);
 const spent = p => p.played.reduce((s, c) => s + cost(c), 0);
-const available = p => p.mana + rowSum(p, 0) - spent(p);
+const available = p => p.mana + rowTotal(p, 0) - spent(p);
 const countPlayed = (p, t) => p.played.filter(c => c.type === t).length;
 const hasPlayed = (p, t) => countPlayed(p, t) > 0;
-const trayDice = p => p.dice.map((_, i) => i).filter(i => !p.slots.includes(i) && !p.curseDice.includes(i));
+const trayDice = p => p.dice.map((_, i) => i).filter(i => !p.slots.includes(i) && !p.curseDice.includes(i) && p.keep !== i);
 const onMana = (p, d) => MANA_CELLS.includes(p.slots.indexOf(d));
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -65,6 +73,7 @@ function locate(p, d) {
   const s = p.slots.indexOf(d);
   if (s !== -1) return s;
   if (p.curseDice.includes(d)) return 'curse';
+  if (p.keep === d) return 'keep';
   return 'tray';
 }
 
@@ -97,6 +106,9 @@ function newPlayer(name) {
     dice: [],
     slots: Array(9).fill(null),
     curseDice: [],
+    keep: null,     // ebben a körben átvitelre félretett kocka
+    carry: null,    // a következő körre átvitt kocka értéke
+    carried: null,  // a dobásban az átvitt kocka indexe
   };
 }
 
@@ -209,8 +221,15 @@ function discardCard(G, i, uid) {
 function rollAll(G) {
   for (const p of G.players) {
     p.dice = Array.from({ length: p.diceCount }, rollDie);
+    p.carried = null;
+    if (p.carry !== null) {
+      p.dice.push(p.carry);
+      p.carried = p.dice.length - 1;
+      p.carry = null;
+    }
     p.slots = Array(9).fill(null);
     p.curseDice = [];
+    p.keep = null;
     p.played = [];
   }
   G.submitted = [false, false];
@@ -234,8 +253,9 @@ function submitTurn(G, i, turn) {
   const n = p.dice.length + cards.filter(c => c.type === 'lucky').length;
   if (turn.dice.length !== n || !turn.dice.every(v => Number.isInteger(v) && v >= 1 && v <= 6)) return 'Hibás kockák.';
   if (turn.slots.length !== 9) return 'Hibás elhelyezés.';
+  const keep = turn.keep ?? null;
   const used = new Set();
-  for (const d of [...turn.slots.filter(x => x !== null), ...turn.curseDice]) {
+  for (const d of [...turn.slots.filter(x => x !== null), ...turn.curseDice, ...(keep === null ? [] : [keep])]) {
     if (!Number.isInteger(d) || d < 0 || d >= n || used.has(d)) return 'Hibás elhelyezés.';
     used.add(d);
   }
@@ -246,6 +266,7 @@ function submitTurn(G, i, turn) {
   p.dice = [...turn.dice];
   p.slots = [...turn.slots];
   p.curseDice = [...turn.curseDice];
+  p.keep = keep;
   p.hand = p.hand.filter(c => !cards.includes(c));
   p.played = cards.map(c => ({ ...c, locked: kindOf(c) !== 'reveal' }));
   G.submitted[i] = true;
@@ -283,9 +304,9 @@ function resolve(G) {
     for (let k = 0; k < act(i, 'shatter'); k++) removeLargest(1 - i, DEFENSE_CELLS);
     for (let k = 0; k < act(i, 'weaken'); k++) removeLargest(1 - i, ATTACK_CELLS);
   });
-  const liveSum = (i, cells) => cells.map(c => P[i].slots[c])
-    .filter(d => d !== null && !destroyed[i].includes(d))
-    .reduce((s, d) => s + P[i].dice[d], 0);
+  const liveVals = (i, cells) => cells.map(c => P[i].slots[c])
+    .filter(d => d !== null && !destroyed[i].includes(d)).map(d => P[i].dice[d]);
+  const liveSum = (i, cells) => liveVals(i, cells).reduce((s, v) => s + v, 0) + bonusOf(liveVals(i, cells));
 
   // 2. Támadás / védekezés
   const stats = P.map((p, i) => {
@@ -293,7 +314,8 @@ function resolve(G) {
     const shieldMul = 2 ** act(i, 'shield');
     const attack = (liveSum(i, ATTACK_CELLS) + 6 * act(i, 'sharpen') + 10 * act(i, 'bloodlust')) * rageMul;
     const defense = (liveSum(i, DEFENSE_CELLS) + 6 * act(i, 'stoneskin')) * shieldMul;
-    return { mana: rowSum(p, 0), attack, defense, rageMul, shieldMul, spent: spent(p), frozen: 0, pierce: false };
+    const bonus = [rowBonus(p, 0), bonusOf(liveVals(i, ATTACK_CELLS)), bonusOf(liveVals(i, DEFENSE_CELLS))];
+    return { mana: rowTotal(p, 0), attack, defense, bonus, rageMul, shieldMul, spent: spent(p), frozen: 0, pierce: false };
   });
   P.forEach((p, i) => {
     for (let k = 0; k < act(1 - i, 'freeze'); k++) stats[i].attack = Math.floor(stats[i].attack / 2);
@@ -348,6 +370,11 @@ function resolve(G) {
     if (act(i, 'wisdom')) effects.push(`📜 Bölcsesség: ${p.name} +${2 * act(i, 'wisdom')} lap`);
   });
 
+  P.forEach(p => {
+    p.carry = p.keep !== null && p.dice[p.keep] !== undefined ? p.dice[p.keep] : null;
+    if (p.carry !== null) effects.push(`📦 ${p.name} átvisz egy ${p.carry}-es kockát a következő körre`);
+  });
+
   G.last = { stats, atkDmg, delta, destroyed, cancelled, effects };
   const cardsTxt = p => (p.played.length ? ` [${p.played.map(cardName).join(', ')}]` : '');
   G.log.unshift(
@@ -378,6 +405,8 @@ function readyNext(G, i) {
     p.dice = [];
     p.slots = Array(9).fill(null);
     p.curseDice = [];
+    p.keep = null;
+    p.carried = null;
     p.played = [];
   }
   G.last = null;
@@ -393,17 +422,17 @@ function renamePlayer(G, i, name) {
 function viewFor(G, i) {
   const hidden = ['draft', 'discard', 'place'].includes(G.phase);
   const players = G.players.map((p, k) => {
-    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, poison: p.poison };
+    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, poison: p.poison, carried: p.carried };
     if (k === i) {
-      return { ...base, hand: p.hand, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played: p.played };
+      return { ...base, hand: p.hand, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played: p.played, keep: p.keep, carry: p.carry };
     }
     if (hidden) {
       return {
         ...base, hand: null, handCount: p.hand.length + p.played.length,
-        dice: [], diceHidden: p.dice.length, slots: Array(9).fill(null), curseDice: [], played: [],
+        dice: [], diceHidden: p.dice.length, slots: Array(9).fill(null), curseDice: [], played: [], keep: null, carry: null,
       };
     }
-    return { ...base, hand: null, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played: p.played };
+    return { ...base, hand: null, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played: p.played, keep: p.keep, carry: p.carry };
   });
   const d = G.draft;
   return clone({
@@ -464,6 +493,8 @@ function botPlan(bot, opp) {
   let a, d;
   if (bot.hp <= opp.hp - 8) { d = Math.min(3, Math.ceil(rest / 2)); a = Math.min(3, rest - d); }
   else { a = Math.min(3, Math.ceil(rest / 2)); d = Math.min(3, rest - a); }
+  // 3 kocka esetén a teli sor bónusza miatt egy sorba rakja őket
+  if (rest === 3 && Math.random() < 0.5) { if (a >= d) { a = 3; d = 0; } else { d = 3; a = 0; } }
   let left = n - m - a - d;
   while (left > 0 && m < 3) { m++; left--; }
 
@@ -478,14 +509,14 @@ function botPlan(bot, opp) {
   const used = [0, 0, 0];
   queue.forEach((row, k) => { bot.slots[row * 3 + used[row]++] = order[k]; });
 
-  let avail = bot.mana + rowSum(bot, 0);
+  let avail = bot.mana + rowTotal(bot, 0);
   const fightDice = () => [...ATTACK_CELLS, ...DEFENSE_CELLS].map(c => bot.slots[c]).filter(x => x !== null);
   const weakest = () => {
     const f = fightDice();
     return f.length ? f.reduce((x, y) => (bot.dice[y] < bot.dice[x] ? y : x)) : null;
   };
-  const atk = () => rowSum(bot, 1);
-  const def = () => rowSum(bot, 2);
+  const atk = () => rowTotal(bot, 1);
+  const def = () => rowTotal(bot, 2);
 
   const wants = {
     reroll: () => { const w = weakest(); return w !== null && bot.dice[w] <= 2; },
@@ -535,6 +566,9 @@ function botPlan(bot, opp) {
       }
     }
   }
+  // a tálcán maradt legnagyobb kockát átviszi a következő körre
+  const spare = trayDice(bot);
+  if (spare.length) bot.keep = spare.reduce((x, y) => (bot.dice[y] > bot.dice[x] ? y : x));
 }
 
 // A bot minden helyzetben megteszi a magáét
@@ -640,6 +674,8 @@ function onView(v) {
       dice: [...me.dice],
       slots: [...me.slots],
       curseDice: [...me.curseDice],
+      keep: me.keep ?? null,
+      carried: me.carried,
       played: [...me.played],
       hand: [...me.hand],
     };
@@ -826,14 +862,20 @@ function place(die, target) {
   const from = locate(p, die);
   if (from === target) return;
 
-  if (target === 'curse') {
+  if (target === 'keep') {
+    if (typeof from === 'number') p.slots[from] = null;
+    else if (from === 'curse') p.curseDice = p.curseDice.filter(x => x !== die);
+    p.keep = die; // az előzőleg félretett kocka visszakerül a tálcára
+  } else if (target === 'curse') {
     if (!hasPlayed(p, 'curse')) return;
+    if (from === 'keep') p.keep = null;
     if (p.curseDice.length >= p.dice.length - 1) return flash('Legalább egy kockának a dobásodban kell maradnia.');
     if (typeof from === 'number') p.slots[from] = null;
     p.curseDice.push(die);
   } else {
     const occupant = p.slots[target];
     if (from === 'curse') p.curseDice = p.curseDice.filter(x => x !== die);
+    else if (from === 'keep') p.keep = null;
     else if (typeof from === 'number') p.slots[from] = occupant;
     p.slots[target] = die;
   }
@@ -846,6 +888,7 @@ function placeInRow(r) {
   const die = ui.selected ?? trayDice(W)[0];
   if (die === undefined || die === null) return;
   if (r === CURSE_ROW) return place(die, 'curse');
+  if (r === KEEP_ROW) return place(die, 'keep');
   const free = [0, 1, 2].map(c => r * 3 + c).find(k => W.slots[k] === null);
   if (free === undefined) return;
   place(die, free);
@@ -856,6 +899,7 @@ function unplace(die) {
   const from = locate(W, die);
   if (typeof from === 'number') W.slots[from] = null;
   else if (from === 'curse') W.curseDice = W.curseDice.filter(x => x !== die);
+  else if (from === 'keep') W.keep = null;
   ui.selected = die;
   render();
 }
@@ -938,7 +982,7 @@ function endTurn() {
   ui.targeting = null;
   act({
     a: 'submit',
-    turn: { dice: W.dice, slots: W.slots, curseDice: W.curseDice, played: W.played.map(c => c.uid) },
+    turn: { dice: W.dice, slots: W.slots, curseDice: W.curseDice, keep: W.keep, played: W.played.map(c => c.uid) },
   });
 }
 
@@ -968,7 +1012,7 @@ const sideEl = i => document.querySelector(`.side[data-player="${i === ME ? 0 : 
 function pv(i) {
   const p = V.players[i];
   if (i === ME && W && V.phase === 'place') {
-    return { ...p, dice: W.dice, slots: W.slots, curseDice: W.curseDice, played: W.played, hand: W.hand };
+    return { ...p, dice: W.dice, slots: W.slots, curseDice: W.curseDice, keep: W.keep, played: W.played, hand: W.hand };
   }
   return p;
 }
@@ -981,35 +1025,43 @@ function buildSides() {
       <div class="side-head">
         <div class="name-row">
           <input class="name" maxlength="20" spellcheck="false" ${mine ? '' : 'readonly tabindex="-1"'}>
-          <span class="mana-badge" title="Összegyűjtött mana">💧 <b class="mana-val">0</b></span>
+          <span class="mana-badge" data-tip="${TIPS.manaBank}">💧 <b class="mana-val">0</b></span>
         </div>
-        <div class="hp"><div class="hp-fill"></div><div class="hp-text"></div></div>
+        <div class="hp" data-tip="${TIPS.hp}"><div class="hp-fill"></div><div class="hp-text"></div></div>
         <div class="chips"></div>
         ${mine ? '<div class="mana-info"></div>' : ''}
       </div>
       <div class="field">
         ${ROWS.map((r, ri) => `
           <div class="row ${r.key}">
-            <div class="row-label" data-row="${ri}" title="${mine ? `Kiválasztott kocka ide (${ri + 1})` : ''}">
+            <div class="row-label" data-row="${ri}" data-tip="${TIPS[r.key]}${mine ? `<br><i>Kattints ide vagy nyomd meg: ${ri + 1}</i>` : ''}">
               <span class="ico">${r.ico}</span>${r.label}
             </div>
             ${[0, 1, 2].map(c => `<div class="cell" data-cell="${ri * 3 + c}"></div>`).join('')}
-            <div class="row-val"></div>
+            <div class="row-val" data-tip="${TIPS.bonus}"></div>
+            <svg class="row-ring" hidden></svg>
           </div>`).join('')}
         <div class="row curse" hidden>
-          <div class="row-label" data-row="${CURSE_ROW}" title="${mine ? 'Kiválasztott kocka az Átokra (4)' : ''}">
+          <div class="row-label" data-row="${CURSE_ROW}" data-tip="${TIPS.curse}${mine ? '<br><i>Billentyű: 4</i>' : ''}">
             <span class="ico">☠</span>Átok
           </div>
           <div class="curse-zone"></div>
           <div class="row-val"></div>
         </div>
+        <div class="row keep" hidden>
+          <div class="row-label" data-row="${KEEP_ROW}" data-tip="${TIPS.keep}${mine ? '<br><i>Billentyű: 5</i>' : ''}">
+            <span class="ico">📦</span>Átvitel
+          </div>
+          <div class="keep-zone"></div>
+          <div class="row-val"></div>
+        </div>
       </div>
-      <div class="tray"></div>
+      <div class="tray" data-tip="${TIPS.tray}"></div>
       ${mine ? '<div class="actions"><button class="btn end">Kör vége</button></div>' : ''}
       <div class="cards-area">
-        <div class="cards-label">Kijátszva</div>
+        <div class="cards-label" data-tip="${TIPS.played}">Kijátszva</div>
         <div class="played"></div>
-        <div class="cards-label hand-label">Kéz</div>
+        <div class="cards-label hand-label" data-tip="${TIPS.hand}">Kéz</div>
         <div class="hand"></div>
       </div>
     `;
@@ -1047,7 +1099,7 @@ function buildSides() {
     if (labelEl) return placeInRow(+labelEl.dataset.row);
 
     const cellEl = e.target.closest('.cell');
-    const zoneEl = e.target.closest('.curse-zone');
+    const zoneEl = e.target.closest('.curse-zone, .keep-zone');
 
     if (cellEl) {
       const cell = +cellEl.dataset.cell;
@@ -1058,7 +1110,7 @@ function buildSides() {
     }
     if (zoneEl) {
       if (dieEl) return unplace(+dieEl.dataset.die);
-      if (ui.selected !== null) return place(ui.selected, 'curse');
+      if (ui.selected !== null) return place(ui.selected, zoneEl.classList.contains('keep-zone') ? 'keep' : 'curse');
       return;
     }
     if (dieEl) {
@@ -1075,14 +1127,14 @@ function buildSides() {
     e.dataTransfer.effectAllowed = 'move';
   });
   el.addEventListener('dragover', e => {
-    const target = e.target.closest('.cell, .tray, .curse-zone');
+    const target = e.target.closest('.cell, .tray, .curse-zone, .keep-zone');
     if (!target || !canEdit()) return;
     e.preventDefault();
     el.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
     target.classList.add('over');
   });
   el.addEventListener('dragleave', e => {
-    const target = e.target.closest('.cell, .tray, .curse-zone');
+    const target = e.target.closest('.cell, .tray, .curse-zone, .keep-zone');
     if (target && !target.contains(e.relatedTarget)) target.classList.remove('over');
   });
   el.addEventListener('drop', e => {
@@ -1092,6 +1144,7 @@ function buildSides() {
     const cellEl = e.target.closest('.cell');
     if (cellEl) place(die, +cellEl.dataset.cell);
     else if (e.target.closest('.curse-zone')) place(die, 'curse');
+    else if (e.target.closest('.keep-zone')) place(die, 'keep');
     else if (e.target.closest('.tray')) unplace(die);
   });
 
@@ -1106,7 +1159,7 @@ function buildSides() {
 function dieHtml(value, idx, o = {}) {
   const on = PIPS[value];
   const cls = ['die', o.selected && 'selected', o.rolling && 'rolling', o.destroyed && 'destroyed',
-    o.target && 'target', o.locked && 'locked'].filter(Boolean).join(' ');
+    o.target && 'target', o.locked && 'locked', o.carried && 'carried'].filter(Boolean).join(' ');
   return `<div class="${cls}" data-die="${idx}" ${o.draggable ? 'draggable="true"' : ''}>` +
     Array.from({ length: 9 }, (_, k) => `<span class="pip${on.includes(k) ? ' on' : ''}"></span>`).join('') +
     '</div>';
@@ -1133,6 +1186,7 @@ function dieOpts(p, i, d) {
     target: targeting && !onMana(p, d),
     locked: targeting && onMana(p, d),
     destroyed: revealed && V.last && V.last.destroyed[i].includes(d),
+    carried: p.carried === d,
   };
 }
 
@@ -1148,9 +1202,10 @@ function renderTray(i) {
   }
   const rolling = i === ME && isRolling();
   tray.innerHTML = p.dice.map((v, k) => {
-    if (!rolling && (p.slots.includes(k) || p.curseDice.includes(k))) return '<div class="slot"></div>';
-    const opts = rolling ? { rolling: true } : dieOpts(p, i, k);
-    return `<div class="slot">${dieHtml(rolling ? rollDie() : v, k, opts)}</div>`;
+    if (!rolling && (p.slots.includes(k) || p.curseDice.includes(k) || p.keep === k)) return '<div class="slot"></div>';
+    const still = rolling && k === p.carried; // az átvitt kocka nem gurul
+    const opts = rolling && !still ? { rolling: true } : dieOpts(p, i, k);
+    return `<div class="slot">${dieHtml(rolling && !still ? rollDie() : v, k, opts)}</div>`;
   }).join('');
 }
 
@@ -1175,13 +1230,20 @@ function render() {
       c.innerHTML = !visible || d === null || (isMe && isRolling()) ? '' : dieHtml(p.dice[d], d, dieOpts(p, i, d));
     });
     const vals = el.querySelectorAll('.row-val');
+    const rowEls = el.querySelectorAll('.row');
     ROWS.forEach((_, r) => {
-      let txt = '';
-      if (visible && hasDice) {
-        if (revealed && V.last) txt = [V.last.stats[i].mana, V.last.stats[i].attack, V.last.stats[i].defense][r];
-        else txt = rowSum(p, r);
+      let txt = '', bonus = 0;
+      if (visible && hasDice && !(isMe && isRolling())) {
+        if (revealed && V.last) {
+          txt = [V.last.stats[i].mana, V.last.stats[i].attack, V.last.stats[i].defense][r];
+          bonus = V.last.stats[i].bonus ? V.last.stats[i].bonus[r] : 0;
+        } else {
+          txt = rowTotal(p, r);
+          bonus = rowBonus(p, r);
+        }
       }
-      vals[r].textContent = txt;
+      vals[r].innerHTML = txt === '' ? '' : `${txt}${bonus ? `<span class="bonus">+${bonus}</span>` : ''}`;
+      drawRing(rowEls[r], bonus);
     });
 
     const curseRow = el.querySelector('.row.curse');
@@ -1191,6 +1253,17 @@ function render() {
       el.querySelector('.curse-zone').innerHTML = p.curseDice.map(d => dieHtml(p.dice[d], d, dieOpts(p, i, d))).join('') ||
         (interactive ? '<span class="zone-hint">Ide tedd a kockákat</span>' : '');
       vals[CURSE_ROW].textContent = p.curseDice.length;
+    }
+
+    const keepRow = el.querySelector('.row.keep');
+    const keepDie = p.keep ?? null;
+    const showKeep = visible && hasDice && (isMe ? V.phase === 'place' : keepDie !== null);
+    keepRow.hidden = !showKeep;
+    if (showKeep) {
+      el.querySelector('.keep-zone').innerHTML = keepDie !== null && !(isMe && isRolling())
+        ? dieHtml(p.dice[keepDie], keepDie, dieOpts(p, i, keepDie))
+        : (interactive ? '<span class="zone-hint">Ide tett kocka a következő körben is a tiéd marad</span>' : '');
+      vals[KEEP_ROW].textContent = '';
     }
 
     const nameInput = el.querySelector('.name');
@@ -1210,16 +1283,17 @@ function render() {
       else if (V.phase === 'reveal' || V.phase === 'over') status = V.ready[i] ? '✔ továbblépne' : '';
     }
     el.querySelector('.chips').innerHTML =
-      `<span class="chip">🎲 ${p.diceCount} kocka</span>` +
-      (p.curse ? `<span class="chip curse">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek</span>` : '') +
-      (p.poison ? `<span class="chip poison">🐍 Mérgezett: még ${p.poison} kör</span>` : '') +
+      `<span class="chip" data-tip="${TIPS.dice}">🎲 ${p.diceCount} kocka</span>` +
+      (isMe && p.carry != null ? `<span class="chip keep" data-tip="${TIPS.keep}">📦 Átvitt kocka: ${p.carry}</span>` : '') +
+      (p.curse ? `<span class="chip curse" data-tip="${TIPS.curse}">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek</span>` : '') +
+      (p.poison ? `<span class="chip poison" data-tip="${TIPS.poison}">🐍 Mérgezett: még ${p.poison} kör</span>` : '') +
       (status ? `<span class="chip status">${status}</span>` : '');
 
     if (isMe) {
       const info = el.querySelector('.mana-info');
       if (V.phase === 'place' && W) {
         const av = available({ ...p, mana: p.mana });
-        info.innerHTML = `Elkölthető: ${p.mana} + ${rowSum(p, 0)} (mana sor) − ${spent(p)} (lapok) = ` +
+        info.innerHTML = `Elkölthető: ${p.mana} + ${rowTotal(p, 0)} (mana sor) − ${spent(p)} (lapok) = ` +
           `<b class="${av < 0 ? 'neg' : ''}">${av}</b>`;
       } else info.innerHTML = '';
     }
@@ -1405,6 +1479,87 @@ function showFloat(i, amount) {
   setTimeout(() => tag.remove(), 1300);
 }
 
+// Teli sor: animált keret a három kocka körül
+function drawRing(rowEl, bonus) {
+  const ring = rowEl.querySelector('.row-ring');
+  if (!ring) return;
+  // SVG elemen a hidden csak attribútumként működik
+  if (!bonus) { ring.setAttribute('hidden', ''); ring.dataset.b = ''; return; }
+  const cells = rowEl.querySelectorAll('.cell');
+  const a = cells[0], b = cells[2];
+  const pad = 5;
+  const x = a.offsetLeft - pad, y = a.offsetTop - pad;
+  const w = b.offsetLeft + b.offsetWidth - a.offsetLeft + 2 * pad, h = a.offsetHeight + 2 * pad;
+  Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  const key = `${bonus}|${w}|${h}`;
+  if (ring.dataset.b === key && !ring.hasAttribute('hidden')) return;
+  const fresh = !ring.dataset.b || ring.dataset.b.split('|')[0] !== String(bonus);
+  ring.dataset.b = key;
+  ring.removeAttribute('hidden');
+  ring.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  ring.classList.toggle('same', bonus > FULL_ROW_BONUS);
+  ring.innerHTML = `<rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="13" pathLength="100"${fresh ? ' class="draw"' : ''}/>`;
+}
+
+const TIPS = {
+  hp: `<b>Életpont</b><br>Mindkét játékos ${MAX_HP} életponttal indul. Aki 0-ra esik, veszít.`,
+  manaBank: '<b>Összegyűjtött mana</b><br>A mana sor értéke minden körben hozzáadódik. Ebből fizeted a lapokat, a maradék a következő körökre is megmarad.',
+  mana: '<b>Mana sor</b><br>Az ide tett kockák összege manát ad, amit már ebben a körben elkölthetsz.<br>A mana sorban lévő kockára nem hat az Újradobás, a Kockafordítás és a Sorsfordító.',
+  attack: '<b>Támadás sor</b><br>A kockák összege a támadásod. Az ellenfél ennyit sebződik, mínusz az ő védekezése (legalább 0).',
+  defense: '<b>Védekezés sor</b><br>A kockák összege a védekezésed. Ennyivel kevesebbet sebez rád az ellenfél támadása.',
+  bonus: `<b>Sorbónusz</b><br>Ha egy sorban 3 kocka van: +${FULL_ROW_BONUS}.<br>Ha a három kocka egyforma: még +${SAME_ROW_BONUS}.<br>Ha a Rombolás vagy a Gyengítés elvesz egy kockát, a bónusz is elvész.`,
+  curse: `<b>Átok</b><br>Az ide tett kockák végleg kikerülnek a dobásodból. Minden kör elején az ellenfél kockánként ${CURSE_DMG}-at sebződik.`,
+  keep: '<b>Átvitel</b><br>Egy kockát félretehetsz: ebben a körben nem számít, de a következő körben ugyanezzel az értékkel a dobásod mellé kapod (plusz kockaként).',
+  tray: '<b>Tálca</b><br>Az itt maradt kockák ebben a körben nem számítanak, és elvesznek.',
+  dice: 'Ennyi kockával dobsz körönként. A Plusz kocka növeli, az Átok csökkenti.',
+  poison: '<b>Méreg</b><br>Minden kör elején 2 sebzés, amíg tart.',
+  played: '<b>Kijátszott lapok</b><br>Az azonnali lapok (pl. Újradobás) már hatottak. A többi a felfedéskor hat. Kattintással visszaveheted, amíg le nem adod a kört.',
+  hand: `<b>Kéz</b><br>Legfeljebb ${HAND_LIMIT} lap lehet nálad. A többletet a húzás után el kell dobnod. A ki nem játszott lapok megmaradnak.`,
+  rules: `<b>Szabályok röviden</b><br>
+    • Minden kör elején 3 lapot húztok: választasz egyet, a többit továbbadod.<br>
+    • Ezután dobsz, és a kockákat a mana, támadás és védekezés sorba teszed. Lapokat is kijátszhatsz.<br>
+    • Mindketten egyszerre lépnek, és a lépések a felfedésig rejtve maradnak.<br>
+    • Sebzés = támadás − az ellenfél védekezése.<br>
+    • Teli sor: +${FULL_ROW_BONUS}. Három egyforma kocka egy sorban: még +${SAME_ROW_BONUS}.<br>
+    • Egy kockát átvihetsz a következő körre.<br>
+    • ${MAX_HP} életponttal indultok. Aki 0-ra esik, veszít.`,
+};
+
+// Egyetlen lebegő súgódoboz minden [data-tip] elemhez
+function initTips() {
+  const tip = document.createElement('div');
+  tip.id = 'tip';
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  let cur = null;
+  const show = el => {
+    cur = el;
+    tip.innerHTML = el.dataset.tip;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    let x = r.left + r.width / 2 - t.width / 2;
+    x = Math.max(8, Math.min(window.innerWidth - t.width - 8, x));
+    let y = r.top - t.height - 8;
+    if (y < 8) y = r.bottom + 8;
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  };
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest('[data-tip]');
+    if (el === cur) return;
+    if (!el || !el.dataset.tip) { cur = null; tip.hidden = true; return; }
+    show(el);
+  });
+  document.addEventListener('scroll', () => { cur = null; tip.hidden = true; }, true);
+  // érintőképernyőn: hosszú nyomás helyett a „?” gombra koppintás
+  document.getElementById('btn-rules').addEventListener('click', e => {
+    e.stopPropagation();
+    if (cur === e.currentTarget && !tip.hidden) { cur = null; tip.hidden = true; } else show(e.currentTarget);
+  });
+  document.getElementById('btn-rules').dataset.tip = TIPS.rules;
+}
+
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1478,7 +1633,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Escape' && ui.targeting !== null) { ui.targeting = null; return render(); }
-  if (['1', '2', '3', '4'].includes(e.key)) return placeInRow(+e.key - 1);
+  if (['1', '2', '3', '4', '5'].includes(e.key)) return placeInRow(+e.key - 1);
   if (e.key !== ' ' && e.key !== 'Enter') return;
   e.preventDefault();
   if (V.phase === 'place') endTurn();
@@ -1486,4 +1641,5 @@ document.addEventListener('keydown', e => {
 });
 
 buildSides();
+initTips();
 initMenu();

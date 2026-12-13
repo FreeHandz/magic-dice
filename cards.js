@@ -31,7 +31,7 @@ const CARDS = {
   fireball:  { name: 'Tűzgolyó',       cost: 6,  glyph: '☄️', theme: 'fire',   kind: 'reveal',
                text: '9 sebzés az ellenfélnek, a védekezés nem csökkenti.' },
   heal:      { name: 'Gyógyítás',      cost: 3,  glyph: '💚', theme: 'nature', kind: 'reveal',
-               text: 'Visszakapsz 6 életpontot (legfeljebb 40-ig).' },
+               text: 'Visszakapsz 6 életpontot (legfeljebb 50-ig).' },
   bloodlust: { name: 'Vérszomj',       cost: 3,  glyph: '🩸', theme: 'blood',  kind: 'reveal',
                text: '+10 támadás ebben a körben, de 4 életpontot veszítesz.' },
   stoneskin: { name: 'Kőbőr',          cost: 2,  glyph: '🪨', theme: 'earth',  kind: 'reveal',
