@@ -2,7 +2,7 @@
 
 // ---- Számértékek (egy helyen, hogy könnyű legyen hangolni) ----
 const NUM = {
-  hp: 70,          // kezdő életpont
+  hp: 100,          // kezdő életpont
   fullRow: 6,      // teli sor bónusza
   sameRow: 6,      // három egyforma kocka egy sorban: még ennyi
   curse: 8,        // Átok: sebzés kockánként, körönként
