@@ -451,9 +451,11 @@ function botPlan(bot, opp) {
   const n = bot.dice.length;
   const order = bot.dice.map((_, i) => i).sort((x, y) => bot.dice[y] - bot.dice[x]);
 
-  const wanted = bot.hand.length ? Math.max(...bot.hand.map(cost)) : 0;
+  // a két legértékesebb lap árára gyűjt
+  const wanted = [...bot.hand].sort((x, y) => botCardValue(bot, y) - botCardValue(bot, x))
+    .slice(0, 2).reduce((s, c) => s + cost(c), 0);
   const need = wanted - bot.mana;
-  let m = need > 10 ? 2 : need > 0 ? 1 : (Math.random() < 0.25 ? 1 : 0);
+  let m = need > 5 ? 2 : need > 0 ? 1 : (Math.random() < 0.25 ? 1 : 0);
   const rest = n - m;
   let a, d;
   if (bot.hp <= opp.hp - 8) { d = Math.min(3, Math.ceil(rest / 2)); a = Math.min(3, rest - d); }
@@ -468,7 +470,7 @@ function botPlan(bot, opp) {
     if (rd) { fight.push(2); rd--; }
   }
   const manaQ = Array(m).fill(0);
-  const queue = need > 6 ? [...manaQ, ...fight] : [...fight, ...manaQ];
+  const queue = need > 3 ? [...manaQ, ...fight] : [...fight, ...manaQ];
   const used = [0, 0, 0];
   queue.forEach((row, k) => { bot.slots[row * 3 + used[row]++] = order[k]; });
 
@@ -487,18 +489,18 @@ function botPlan(bot, opp) {
     fate: () => { const w = weakest(); return w !== null && bot.dice[w] <= 3; },
     extra: () => bot.diceCount < 7,
     curse: () => n >= 5,
-    rage: () => atk() >= 8,
-    shield: () => def() >= 8,
+    rage: () => atk() >= 6,
+    shield: () => def() >= 6,
     sharpen: () => atk() > 0,
     stoneskin: () => def() > 0 || bot.hp < 25,
     bloodlust: () => bot.hp > 15 && atk() >= 4,
     heal: () => bot.hp <= MAX_HP - 6,
-    barrier: () => bot.hp <= 22,
-    mirror: () => bot.hp <= 30,
-    vampire: () => atk() >= 8,
-    cleanse: () => opp.curse > 0,
-    pierce: () => atk() >= 8,
-    counter: () => Math.random() < 0.5,
+    barrier: () => bot.hp <= 28,
+    mirror: () => bot.hp <= 36,
+    vampire: () => atk() >= 6,
+    cleanse: () => opp.curse > 0 || bot.hand.length >= 4,
+    pierce: () => atk() >= 6,
+    counter: () => Math.random() < 0.7,
   };
 
   const hand = [...bot.hand].sort((x, y) => botCardValue(bot, y) - botCardValue(bot, x));
