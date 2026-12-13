@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Magic Dice</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Magic Dice</h1>
+    <div id="round" class="round"></div>
+  </header>
+
+  <main class="board">
+    <section class="side" data-player="0"></section>
+
+    <section class="center">
+      <div id="message" class="message"></div>
+      <div id="clash" class="clash"></div>
+      <button id="next" class="btn primary" hidden>Következő kör</button>
+      <button id="restart" class="btn primary" hidden>Új játék</button>
+      <ul id="log" class="log"></ul>
+      <p class="hint">
+        Kattints egy kockára, majd egy mezőre (vagy húzd át).<br>
+        Lehelyezett kockára kattintva visszakerül a tálcára.<br>
+        1 / 2 / 3 / 4: kiválasztott kocka a mana / támadás / védekezés / Átok sorba<br>
+        Kézben lévő lapra kattintva kijátszod, kijátszottra kattintva visszaveszed.<br>
+        Szóköz / Enter: dobás · kör vége · következő kör
+      </p>
+    </section>
+
+    <section class="side" data-player="1"></section>
+  </main>
+
+  <div id="draft" class="overlay" hidden>
+    <div class="modal">
+      <h2 id="draft-title"></h2>
+      <p id="draft-sub" class="muted"></p>
+      <div id="draft-cards" class="draft-cards"></div>
+      <p class="muted small">Számbillentyűkkel is választhatsz. Gyűjtött manád: <b id="draft-mana">0</b></p>
+      <div id="draft-hand-label" class="cards-label">A kezed</div>
+      <div id="draft-hand" class="draft-hand"></div>
+    </div>
+  </div>
+
+  <script src="cards.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
