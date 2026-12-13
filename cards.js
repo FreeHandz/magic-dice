@@ -15,7 +15,7 @@ const NUM = {
   stoneskin: 18,    // Kőbőr
   poison: 6,       // Méreg: sebzés körönként (3 körig)
   pactHp: 9,       // Vérpakt: életpont-veszteség
-  buyCost: 5,      // Extra húzás: egy plusz lap ára
+  buyCost: 4,      // Extra húzás: egy plusz lap ára
   fightDie: 2,     // a támadó és védekező sor kockái ennyiszeres értéket érnek
   muscle: 2,       // Izomerő: +támadás minden körben
   hide: 2,         // Kemény bőr: +védekezés minden körben
@@ -92,8 +92,8 @@ const CARDS = {
                text: 'Az ellenfél támadás és védekezés sorának bónuszai elvesznek ebben a körben.' },
   bloodpact: { name: 'Vérpakt',        cost: 1,  glyph: '🩸', theme: 'blood',  kind: 'instant',
                text: `Azonnal +4 mana erre a körre. A felfedéskor ${NUM.pactHp} életpontot veszítesz.` },
-  vision:    { name: 'Látomás',        cost: 2,  glyph: '👁️', theme: 'arcane', kind: 'instant',
-               text: 'Megláthatod, mit dobott az ellenfél ebben a körben (csak a kockák értékét).' },
+  vision:    { name: 'Látomás',        cost: 3,  glyph: '👁️', theme: 'arcane', kind: 'instant',
+               text: 'Megláthatod, mit dobott az ellenfél ebben a körben, és milyen lapok vannak nála (a kezében és amit már kijátszott).' },
   capsule:   { name: 'Időkapszula',    cost: 3,  glyph: '⏳', theme: 'gold',   kind: 'instant',
                text: 'Ebben a körben 1 helyett 3 kockát vihetsz át a következő körre.' },
   second:    { name: 'Második esély',  cost: 2,  glyph: '🎲', theme: 'nature', kind: 'instant',
@@ -118,10 +118,10 @@ const CARDS = {
                text: `A következő körtől minden átvitt kocka után ${NUM.medic} életpontot gyógyulsz.` },
   runes:     { name: 'Elfeledett rúnák', cost: 10, glyph: '📿', theme: 'arcane', kind: 'reveal', ability: true,
                text: `A következő körtől minden sorbónuszod +${NUM.runes}-tel nagyobb.` },
-  buyer:     { name: 'Extra húzás',    cost: 1,  glyph: '🛒', theme: 'gold',   kind: 'reveal', ability: true,
+  buyer:     { name: 'Extra húzás',    cost: 3,  glyph: '🛒', theme: 'gold',   kind: 'reveal', ability: true,
                text: `A következő körtől körönként egyszer ${NUM.buyCost} manáért húzhatsz egy plusz lapot (a kör végén kapod meg). A képesség jelzésére kattintva veszed meg.` },
-  combo:     { name: 'Mana kombó',     cost: 1,  glyph: '🔷', theme: 'mana',   kind: 'reveal', ability: true,
-               text: 'A következő körtől: ha a mana sorodban 3 egyforma kocka van, a kör végén húzol egy lapot.' },
+  combo:     { name: 'Mana kombó',     cost: 2,  glyph: '🔷', theme: 'mana',   kind: 'reveal', ability: true,
+               text: 'A következő körtől: ha a mana sorodban 3 egyforma kocka van, a kör végén 2 lapot húzol.' },
 
   dispel:    { name: 'Feloldás',       cost: 6,  glyph: '🕊️', theme: 'holy',   kind: 'reveal',
                text: 'Az ellenfél egy általad választott képessége elvész (Plusz kocka és Erősítés esetén a kockák is, Manarúnánál a mana). Kijátszáskor választasz.' },

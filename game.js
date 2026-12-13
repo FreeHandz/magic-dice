@@ -17,7 +17,7 @@ const START_DICE = 5;
 const DRAFT_FIRST = 3; // az első körben ennyi lapot kap mindenki
 const DRAFT_SIZE = 2;  // utána körönként ennyit
 const draftSize = round => (round === 1 ? DRAFT_FIRST : DRAFT_SIZE);
-const HAND_LIMIT = 5;
+const HAND_LIMIT = 7;
 const BOT = 1;
 
 const ROWS = [
@@ -500,8 +500,8 @@ function resolve(G) {
     if (p.buy) { p.hand.push(drawCard()); effects.push(`🛒 Extra húzás: ${p.name} +1 lap (${NUM.buyCost} mana)`); }
     const mv = rowVals(p, 0);
     if (abil(p, 'combo') && mv.length === 3 && mv.every(v => v === mv[0])) {
-      for (let k = 0; k < abil(p, 'combo'); k++) p.hand.push(drawCard());
-      effects.push(`🔷 Mana kombó: ${p.name} +${abil(p, 'combo')} lap`);
+      for (let k = 0; k < 2 * abil(p, 'combo'); k++) p.hand.push(drawCard());
+      effects.push(`🔷 Mana kombó: ${p.name} +${2 * abil(p, 'combo')} lap`);
     }
   });
 
@@ -613,6 +613,7 @@ function viewFor(G, i) {
         dice: [], diceHidden: p.dice.length, slots: Array(9).fill(null), curseDice: [], played: [], keep: [], carry: [],
         // Látomás: a néző látja ennek a játékosnak a dobását
         peekDice: G.phase === 'place' && G.players[i].peek ? [...p.dice] : null,
+        peekCards: G.phase === 'place' && G.players[i].peek ? [...p.prePlayed, ...p.played, ...p.hand] : null,
       };
     }
     return { ...base, hand: null, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played: p.played, keep: p.keep, carry: p.carry };
@@ -643,7 +644,7 @@ function viewFor(G, i) {
 function botCardValue(bot, card) {
   const v = {
     extra: bot.diceCount < 7 ? 7 : 1, empower: bot.diceCount < 7 ? 8 : 1,
-    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, buyer: 3, combo: 2.5, dispel: 3.5, purify: 2.5, wall: 3, lastbreath: 2.5, silence: 3, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
+    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, buyer: 4, combo: 3, dispel: 3.5, purify: 2.5, wall: 3, lastbreath: 2.5, silence: 3, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
     shield: 2.5, freeze: 4, counter: 3.5, vampire: 3.5, mirror: 3, poison: 4, bolt: 4, fate: 4,
     lucky: 4, heal: 3.5, sharpen: 3.5, stoneskin: 3, bloodlust: 3, shatter: 3, weaken: 3,
     cleanse: 2, wisdom: 2.5, flip: 2.5, reroll: 2,
@@ -1320,7 +1321,7 @@ function playCard(uid) {
       flash('Időkapszula: ebben a körben 3 kockát vihetsz át (5-ös billentyű vagy az Átvitel sor).');
     } else if (card.type === 'vision') {
       act({ a: 'peek', uid: card.uid });
-      flash('Látomás: az ellenfél dobása megjelent a térfelén.');
+      flash('Látomás: az ellenfél dobása és lapjai megjelentek a térfelén.');
     }
   } else {
     p.played.push(card);
@@ -1777,8 +1778,8 @@ function render() {
       ].filter(Boolean).join(' '))).join('');
       el.querySelector('.hand-label').textContent = `Kéz (${p.hand.length}/${HAND_LIMIT})`;
     } else {
-      handEl.innerHTML = cardBackHtml().repeat(p.handCount);
-      el.querySelector('.hand-label').textContent = `Kéz (${p.handCount})`;
+      handEl.innerHTML = p.peekCards ? p.peekCards.map(c => cardHtml(c, 'mini peeked')).join('') : cardBackHtml().repeat(p.handCount);
+      el.querySelector('.hand-label').textContent = p.peekCards ? `Kéz (${p.handCount}) · 👁️ Látomás` : `Kéz (${p.handCount})`;
     }
     el.querySelector('.cards-area').classList.toggle('no-played', !(visible && p.played.length));
 
