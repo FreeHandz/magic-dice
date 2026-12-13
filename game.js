@@ -285,7 +285,7 @@ function rollAll(G) {
     p.dice = Array.from({ length: p.diceCount }, rollDie);
     p.carried = [];
     for (const v of p.carry || []) {
-      p.dice.push(v);
+      p.dice.push(Math.min(6, v + NUM.carryBonus)); // az átvitt kocka +1 értéket kap
       p.carried.push(p.dice.length - 1);
     }
     p.carry = [];
@@ -2249,7 +2249,7 @@ const TIPS = {
   defense: `<b>Védekezés sor</b><br>Minden kocka ${NUM.fightDie}-szeres értéket ér, ezek összege a védekezésed. Ennyivel kevesebbet sebez rád az ellenfél támadása.<br>Ha a sorban 3 kocka van, a Villám és a Tűzgolyó sebzésének felét is kivédi.`,
   bonus: `<b>Sorbónusz</b><br>Ha egy sorban 3 kocka van: +${FULL_ROW_BONUS}.<br>Ha a három kocka egyforma: még +${SAME_ROW_BONUS}.<br>Ha a Rombolás vagy a Gyengítés elvesz egy kockát, a bónusz is elvész.`,
   curse: `<b>Átok</b><br>Az ide tett kockák ${CURSE_ROUNDS} körre kikerülnek a dobásodból. Ezalatt minden kör elején az ellenfél kockánként ${CURSE_DMG} sebzést kap, utána a kockák visszatérnek.`,
-  keep: '<b>Átvitel</b><br>Egy kockát félretehetsz (Időkapszulával hármat): ebben a körben nem számít, de a következő körben ugyanezzel az értékkel a dobásod mellé kapod (plusz kockaként). Az ellenfél Pecsétje elveheti.',
+  keep: '<b>Átvitel</b><br>Egy kockát félretehetsz (Időkapszulával hármat): ebben a körben nem számít, de a következő körben eggyel nagyobb értékkel (legfeljebb 6) a dobásod mellé kapod (plusz kockaként). Az ellenfél Pecsétje elveheti.',
   rune: '<b>Manarúna</b><br>Minden kör elején ennyi manát kapsz ingyen.',
   tray: '<b>Tálca</b><br>Az itt maradt kockák ebben a körben nem számítanak, és elvesznek.',
   dice: 'Ennyi kockával dobsz körönként. A Plusz kocka növeli, az Átok csökkenti.',
