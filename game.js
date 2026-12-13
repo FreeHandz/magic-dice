@@ -7,10 +7,12 @@
 //  - Munkapéldány (W): a saját kör szerkesztése (kockák, lapok) a "Kör vége" előtt.
 
 // ---- Szabályok ----
-const MAX_HP = 50;
+const MAX_HP = NUM.hp;
+const HPK = MAX_HP / 50;        // a bot életpont-küszöbeinek skálája
+const DMGK = NUM.fullRow / 3;    // a bot értékeléseinek sebzés-skálája
 const MAX_DICE = 9; // legfeljebb ennyi kocka (az Átkon lévőkkel együtt)
-const FULL_ROW_BONUS = 3;  // 3 kocka egy sorban
-const SAME_ROW_BONUS = 3;  // ...és mindhárom egyforma
+const FULL_ROW_BONUS = NUM.fullRow;  // 3 kocka egy sorban
+const SAME_ROW_BONUS = NUM.sameRow;  // ...és mindhárom egyforma
 const START_DICE = 5;
 const DRAFT_FIRST = 3; // az első körben ennyi lapot kap mindenki
 const DRAFT_SIZE = 2;  // utána körönként ennyit
@@ -152,7 +154,7 @@ function addEvent(G, player, amount) {
 }
 
 // Átok: ennyi sebzés kockánként, minden kör elején, ennyi körön át; utána a kockák visszatérnek
-const CURSE_DMG = 4;
+const CURSE_DMG = NUM.curse;
 const CURSE_ROUNDS = 3;
 const syncCurse = p => { p.curse = p.curses.reduce((s, c) => s + c.n, 0); };
 
@@ -178,10 +180,10 @@ function startRound(G) {
   });
   P.forEach((p, i) => {
     if (p.poison <= 0) return;
-    p.hp = Math.max(0, p.hp - 2);
+    p.hp = Math.max(0, p.hp - NUM.poison);
     p.poison--;
-    hits[i] += 2;
-    G.log.unshift(`${G.round}. kör eleje: Méreg → ${p.name} −2 (${p.hp})`);
+    hits[i] += NUM.poison;
+    G.log.unshift(`${G.round}. kör eleje: Méreg → ${p.name} −${NUM.poison} (${p.hp})`);
   });
   P.forEach(p => {
     if (!p.rune) return;
@@ -363,8 +365,8 @@ function resolve(G) {
   const stats = P.map((p, i) => {
     const rageMul = 2 ** act(i, 'rage');
     const shieldMul = 2 ** act(i, 'shield');
-    const attack = (liveSum(i, ATTACK_CELLS) + 6 * act(i, 'sharpen') + 10 * act(i, 'bloodlust')) * rageMul;
-    const defense = (liveSum(i, DEFENSE_CELLS) + 6 * act(i, 'stoneskin')) * shieldMul;
+    const attack = (liveSum(i, ATTACK_CELLS) + NUM.sharpen * act(i, 'sharpen') + NUM.bloodlust * act(i, 'bloodlust')) * rageMul;
+    const defense = (liveSum(i, DEFENSE_CELLS) + NUM.stoneskin * act(i, 'stoneskin')) * shieldMul;
     const manaBonus = rowBonus(p, 0) * harmonyMul(i);
     const bonus = [manaBonus, fightBonus(i, ATTACK_CELLS), fightBonus(i, DEFENSE_CELLS)];
     return { mana: rowSum(p, 0) + manaBonus + pactMana(p), attack, defense, bonus, rageMul, shieldMul, spent: spent(p), frozen: 0, pierce: false };
@@ -398,12 +400,12 @@ function resolve(G) {
       delta[i] += h;
       effects.push(`🦇 Vámpírharapás: ${p.name} +${h}`);
     }
-    const direct = 4 * act(i, 'bolt') + 9 * act(i, 'fireball');
+    const direct = NUM.bolt * act(i, 'bolt') + NUM.fireball * act(i, 'fireball');
     if (direct) { delta[1 - i] -= direct; effects.push(`⚡ Varázssebzés: ${o.name} −${direct}`); }
-    if (act(i, 'bloodlust')) { delta[i] -= 4 * act(i, 'bloodlust'); effects.push(`🩸 Vérszomj: ${p.name} −${4 * act(i, 'bloodlust')}`); }
+    if (act(i, 'bloodlust')) { delta[i] -= NUM.bloodlustHp * act(i, 'bloodlust'); effects.push(`🩸 Vérszomj: ${p.name} −${NUM.bloodlustHp * act(i, 'bloodlust')}`); }
     const pact = countPlayed(p, 'bloodpact');
-    if (pact) { delta[i] -= 3 * pact; effects.push(`🩸 Vérpakt: ${p.name} −${3 * pact}`); }
-    if (act(i, 'heal')) { delta[i] += 6 * act(i, 'heal'); effects.push(`💚 Gyógyítás: ${p.name} +${6 * act(i, 'heal')}`); }
+    if (pact) { delta[i] -= NUM.pactHp * pact; effects.push(`🩸 Vérpakt: ${p.name} −${NUM.pactHp * pact}`); }
+    if (act(i, 'heal')) { delta[i] += NUM.heal * act(i, 'heal'); effects.push(`💚 Gyógyítás: ${p.name} +${NUM.heal * act(i, 'heal')}`); }
   });
   P.forEach((p, i) => { p.hp = Math.max(0, Math.min(MAX_HP, p.hp + delta[i])); });
 
@@ -576,7 +578,7 @@ function botDefaultQueue(bot, opp) {
   let m = need > 5 ? 2 : need > 0 ? 1 : (Math.random() < 0.25 ? 1 : 0);
   const rest = n - m;
   let a, d;
-  if (bot.hp <= opp.hp - 8) { d = Math.min(3, Math.ceil(rest / 2)); a = Math.min(3, rest - d); }
+  if (bot.hp <= opp.hp - 8 * HPK) { d = Math.min(3, Math.ceil(rest / 2)); a = Math.min(3, rest - d); }
   else { a = Math.min(3, Math.ceil(rest / 2)); d = Math.min(3, rest - a); }
   if (rest === 3 && Math.random() < 0.5) { if (a >= d) { a = 3; d = 0; } else { d = 3; a = 0; } }
   let left = n - m - a - d;
@@ -608,11 +610,11 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     rage: () => atk() >= 6,
     shield: () => def() >= 9,
     sharpen: () => atk() > 0,
-    stoneskin: () => def() > 0 || bot.hp < 25,
-    bloodlust: () => bot.hp > 15 && atk() >= 4,
-    heal: () => bot.hp <= MAX_HP - 6,
-    barrier: () => bot.hp <= 28,
-    mirror: () => bot.hp <= 36,
+    stoneskin: () => def() > 0 || bot.hp < 25 * HPK,
+    bloodlust: () => bot.hp > 15 * HPK && atk() >= 4,
+    heal: () => bot.hp <= MAX_HP - NUM.heal,
+    barrier: () => bot.hp <= 28 * HPK,
+    mirror: () => bot.hp <= 36 * HPK,
     vampire: () => atk() >= 6,
     cleanse: () => opp.curse > 0,
     pierce: () => atk() >= 6,
@@ -627,7 +629,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
 
   // Vérpakt: ha van elég életereje és van mire költeni, előbb ezt játssza ki
   const pact = bot.hand.find(c => c.type === 'bloodpact');
-  if (policy !== 'none' && pact && bot.hp > 20 && bot.hand.some(c => c.type !== 'bloodpact' && cost(c) > avail)) {
+  if (policy !== 'none' && pact && bot.hp > 20 * HPK && bot.hand.some(c => c.type !== 'bloodpact' && cost(c) > avail)) {
     bot.hand.splice(bot.hand.indexOf(pact), 1);
     bot.played.push({ ...pact, locked: true });
     avail += 4;
@@ -690,13 +692,14 @@ const clonePlayer = p => JSON.parse(JSON.stringify(p));
 
 // Egy játékos helyzetének értéke (életpontban mérve), o az ellenfele
 function botWorth(p, o) {
-  const W = BOT_W;
+  const W = { ...BOT_W };
+  for (const k of ['mana', 'manaOver', 'card', 'cardCost', 'die', 'rune', 'carry']) W[k] *= DMGK;
   let v = p.hp;
   v += Math.min(p.mana, 12) * W.mana + Math.max(0, p.mana - 12) * W.manaOver;
   v += p.hand.reduce((s, c) => s + W.card + W.cardCost * cost(c), 0);
   v += W.die * (p.diceCount + p.curse - 5);
   v += p.curses.reduce((s, c) => s + c.n * CURSE_DMG * c.left, 0); // még járó Átok-sebzés
-  v += 2 * o.poison;                                                // az ellenfélen lévő Méreg
+  v += NUM.poison * o.poison;                                                // az ellenfélen lévő Méreg
   v += W.rune * p.rune;
   v += (p.carry || []).reduce((s, x) => s + W.carry * x, 0);
   return v;
@@ -2034,7 +2037,7 @@ const TIPS = {
   rune: '<b>Manarúna</b><br>Minden kör elején ennyi manát kapsz ingyen.',
   tray: '<b>Tálca</b><br>Az itt maradt kockák ebben a körben nem számítanak, és elvesznek.',
   dice: 'Ennyi kockával dobsz körönként. A Plusz kocka növeli, az Átok csökkenti.',
-  poison: '<b>Méreg</b><br>Minden kör elején 2 sebzés, amíg tart.',
+  poison: `<b>Méreg</b><br>Minden kör elején ${NUM.poison} sebzés, amíg tart.`,
   played: '<b>Kijátszott lapok</b><br>Az azonnali lapok (pl. Újradobás) már hatottak. A többi a felfedéskor hat. Kattintással visszaveheted, amíg le nem adod a kört.',
   hand: `<b>Kéz</b><br>Legfeljebb ${HAND_LIMIT} lap lehet nálad. A többletet a húzás után el kell dobnod. A ki nem játszott lapok megmaradnak.`,
   rules: `<b>Szabályok röviden</b><br>
