@@ -8,6 +8,7 @@
 
 // ---- Szabályok ----
 const MAX_HP = 50;
+const MAX_DICE = 9; // legfeljebb ennyi kocka (az Átkon lévőkkel együtt)
 const FULL_ROW_BONUS = 3;  // 3 kocka egy sorban
 const SAME_ROW_BONUS = 3;  // ...és mindhárom egyforma
 const START_DICE = 5;
@@ -412,7 +413,11 @@ function resolve(G) {
       syncCurse(p);
       p.diceCount -= p.curseDice.length;
     }
-    p.diceCount += act(i, 'extra');
+    if (act(i, 'extra')) {
+      const add = Math.min(act(i, 'extra'), MAX_DICE - p.diceCount - p.curse);
+      p.diceCount += Math.max(0, add);
+      if (add < act(i, 'extra')) effects.push(`🎲 ${p.name} elérte a ${MAX_DICE} kockás maximumot`);
+    }
     p.rune += act(i, 'manarune');
     if (act(i, 'manarune')) effects.push(`💠 Manarúna: ${p.name} mostantól körönként +${p.rune} manát kap`);
   });
@@ -594,7 +599,7 @@ function botPlan(bot, opp) {
     reroll: () => { const w = weakest(); return w !== null && bot.dice[w] <= 2; },
     flip: () => { const w = weakest(); return w !== null && bot.dice[w] <= 2; },
     fate: () => { const w = weakest(); return w !== null && bot.dice[w] <= 3; },
-    extra: () => bot.diceCount < 7,
+    extra: () => bot.diceCount + bot.curse < MAX_DICE,
     curse: () => n >= 5,
     rage: () => atk() >= 6,
     shield: () => def() >= 9,
@@ -814,7 +819,7 @@ async function animateRoll() {
 function startBotGame() {
   mode = 'bot';
   ME = 0;
-  G = createGame([myName(), 'Bot']);
+  G = createGame([myName(), 'Botond a bot']);
   botAct(G);
   hideMenu();
   setConnLabel('');
@@ -1028,6 +1033,9 @@ function playCard(uid) {
 
   if (ui.targeting === uid) { ui.targeting = null; return render(); }
   if (available(p) < cost(card)) return flash(notEnough(card, p));
+  if (card.type === 'extra' && V.players[ME].diceCount + V.players[ME].curse + p.played.filter(c => c.type === 'extra').length >= MAX_DICE) {
+    return flash(`Már elérted a ${MAX_DICE} kockás maximumot.`);
+  }
 
   if (kindOf(card) === 'target') {
     ui.targeting = uid;
