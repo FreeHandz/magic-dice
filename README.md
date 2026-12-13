@@ -14,7 +14,7 @@ Böngészős kockapárbaj varázslatokkal. Bot ellen vagy online, egy barátod e
 
 ## Játék
 
-- Minden kör elején draft: az első körben 3 lapot húzol, egyet megtartasz, a többit továbbadod (így 3 lapot kapsz). Utána 2 lapot húzol, egyet megtartasz, a másikat eldobod.
+- Minden kör elején draft: az első körben 3, utána 2 lapot húzol; egyet megtartasz, a többit továbbadod.
 - A támadó és a védekező sorban minden kocka dupla értéket ér; a mana sorban egyszereset.
 - Teli (3 kockás) védekező sor a Villám és a Tűzgolyó sebzésének felét kivédi.
 - 5 kockával dobsz, és a kockákat a 3x3-as rácsra teszed:

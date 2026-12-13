@@ -15,6 +15,7 @@ const NUM = {
   stoneskin: 18,    // Kőbőr
   poison: 6,       // Méreg: sebzés körönként (3 körig)
   pactHp: 9,       // Vérpakt: életpont-veszteség
+  buyCost: 5,      // Extra húzás: egy plusz lap ára
   fightDie: 2,     // a támadó és védekező sor kockái ennyiszeres értéket érnek
   muscle: 2,       // Izomerő: +támadás minden körben
   hide: 2,         // Kemény bőr: +védekezés minden körben
@@ -117,8 +118,25 @@ const CARDS = {
                text: `A következő körtől minden átvitt kocka után ${NUM.medic} életpontot gyógyulsz.` },
   runes:     { name: 'Elfeledett rúnák', cost: 10, glyph: '📿', theme: 'arcane', kind: 'reveal', ability: true,
                text: `A következő körtől minden sorbónuszod +${NUM.runes}-tel nagyobb.` },
+  buyer:     { name: 'Extra húzás',    cost: 1,  glyph: '🛒', theme: 'gold',   kind: 'reveal', ability: true,
+               text: `A következő körtől körönként egyszer ${NUM.buyCost} manáért húzhatsz egy plusz lapot (a kör végén kapod meg). A képesség jelzésére kattintva veszed meg.` },
+  combo:     { name: 'Mana kombó',     cost: 1,  glyph: '🔷', theme: 'mana',   kind: 'reveal', ability: true,
+               text: 'A következő körtől: ha a mana sorodban 3 egyforma kocka van, a kör végén húzol egy lapot.' },
+
+  dispel:    { name: 'Feloldás',       cost: 6,  glyph: '🕊️', theme: 'holy',   kind: 'reveal',
+               text: 'Az ellenfél egy általad választott képessége elvész (Plusz kocka és Erősítés esetén a kockák is, Manarúnánál a mana). Kijátszáskor választasz.' },
+  purify:    { name: 'Tisztítás',      cost: 3,  glyph: '🌿', theme: 'nature', kind: 'reveal',
+               text: 'Rólad lekerül minden Átok és Méreg: az Átok kockái visszakerülnek a gazdájukhoz.' },
+  wall:      { name: 'Fal',            cost: 6,  glyph: '🧱', theme: 'earth',  kind: 'reveal',
+               text: 'Ebben a körben varázslat nem sebez meg: a Villám, a Tűzgolyó és az ellenfél Tükörpajzsa rád hatástalan.' },
+  lastbreath:{ name: 'Utolsó lehelet', cost: 4,  glyph: '🌬️', theme: 'storm',  kind: 'reveal',
+               text: 'Ha ebben a körben 0-ra esnél, 1 életponttal maradsz.' },
+  silence:   { name: 'Némítás',        cost: 4,  glyph: '🤐', theme: 'shadow', kind: 'reveal',
+               text: 'A következő körben az ellenfél nem játszhat ki azonnali lapot, és nem vihet át kockát.' },
 };
-const ABILITY_TYPES = ['muscle', 'hide', 'fortune', 'medic', 'runes']; // a játékosnál számon tartott képességek
+const ABILITY_TYPES = ['muscle', 'hide', 'fortune', 'medic', 'runes', 'buyer', 'combo']; // a neve alatt jelzett képességek
+// minden képesség, amit a Feloldás elvehet
+const DISPELLABLE = [...ABILITY_TYPES, 'extra', 'empower', 'manarune'];
 const CARD_TYPES = Object.keys(CARDS);
 
 // ---- Kártyaképek (SVG) ----

@@ -64,7 +64,7 @@ const abil = (p, t) => (p.abilities && p.abilities[t]) || 0;
 const bonusWith = (p, vals) => { const b = bonusOf(vals); return b ? b + NUM.runes * abil(p, 'runes') : 0; };
 const rowBonus = (p, r) => bonusWith(p, rowVals(p, r));
 const rowTotal = (p, r) => rowSum(p, r) + rowBonus(p, r);
-const spent = p => p.played.reduce((s, c) => s + cost(c), 0);
+const spent = p => p.played.reduce((s, c) => s + cost(c), 0) + (p.buy || 0) * NUM.buyCost;
 // Vérpakt: +4 mana azonnal
 const pactMana = p => 4 * p.played.filter(c => c.type === 'bloodpact').length;
 const available = p => p.mana + rowTotal(p, 0) + pactMana(p) - spent(p);
@@ -262,8 +262,7 @@ function draftPick(G, i, uid) {
   d.choice = [null, null];
 
   if (d.packs[0].length === 1) {
-    // az 1. körben a maradék lap az ellenfélhez kerül, később eldobódik
-    if (G.round === 1) [0, 1].forEach(k => G.players[k].hand.push(d.packs[k].pop()));
+    [0, 1].forEach(k => G.players[k].hand.push(d.packs[k].pop()));
     G.draft = null;
     if (G.players.some(p => p.hand.length > HAND_LIMIT)) G.phase = 'discard';
     else rollAll(G);
@@ -296,6 +295,7 @@ function rollAll(G) {
     p.curseDice = [];
     p.keep = [];
     p.played = [];
+    p.buy = 0;
   }
   G.submitted = [false, false];
   G.phase = 'place';
@@ -307,7 +307,7 @@ function peekCard(G, i, uid) {
   if (G.phase !== 'place' || G.submitted[i]) return;
   const p = G.players[i];
   const idx = p.hand.findIndex(c => c.uid === uid && c.type === 'vision');
-  if (idx < 0) return;
+  if (idx < 0 || p.muted) return;
   p.prePlayed.push({ ...p.hand.splice(idx, 1)[0], locked: true });
   p.peek = true;
 }
@@ -339,14 +339,21 @@ function submitTurn(G, i, turn) {
   }
   if (turn.curseDice.length && !cards.some(c => c.type === 'curse')) return 'Átok nélkül nem tehetsz kockát az Átokra.';
   if (turn.curseDice.length > turn.dice.length - 1) return 'Legalább egy kockának a dobásodban kell maradnia.';
-  if (available({ mana: p.mana, dice: turn.dice, slots: turn.slots, played: cards }) < 0) return 'Nincs elég manád.';
+  if (p.muted && cards.some(c => kindOf(c) !== 'reveal')) return 'Némítás alatt nem játszhatsz ki azonnali lapot.';
+  if (p.muted && keep.length) return 'Némítás alatt nem vihetsz át kockát.';
+  // Feloldás: a kiválasztott képesség
+  const picks = turn.dispel && typeof turn.dispel === 'object' ? turn.dispel : {};
+  const buy = turn.buy ? 1 : 0;
+  if (buy > abil(p, 'buyer')) return 'Nincs Extra húzás képességed.';
+  if (available({ mana: p.mana, dice: turn.dice, slots: turn.slots, played: cards, buy }) < 0) return 'Nincs elég manád.';
+  p.buy = buy;
 
   p.dice = [...turn.dice];
   p.slots = [...turn.slots];
   p.curseDice = [...turn.curseDice];
   p.keep = [...keep];
   p.hand = p.hand.filter(c => !cards.includes(c));
-  p.played = cards.map(c => ({ ...c, locked: kindOf(c) !== 'reveal' }));
+  p.played = cards.map(c => ({ ...c, locked: kindOf(c) !== 'reveal', ...(c.type === 'dispel' && DISPELLABLE.includes(picks[c.uid]) ? { pick: picks[c.uid] } : {}) }));
   p.prePlayed = [];
   G.submitted[i] = true;
   if (G.submitted.every(Boolean)) resolve(G);
@@ -357,6 +364,7 @@ function submitTurn(G, i, turn) {
 function resolve(G) {
   const P = G.players;
   const effects = [];
+  P.forEach(p => { p.muted = false; }); // az előző körös Némítás lejár
 
   // 0. Ellenvarázs
   const cancelled = [[], []];
@@ -419,7 +427,7 @@ function resolve(G) {
   const delta = [-atkDmg[0], -atkDmg[1]];
   P.forEach((p, i) => {
     const o = P[1 - i];
-    if (act(i, 'mirror') && atkDmg[i]) {
+    if (act(i, 'mirror') && atkDmg[i] && !act(1 - i, 'wall')) {
       const r = Math.floor(atkDmg[i] / 2);
       delta[1 - i] -= r;
       effects.push(`🪞 Tükörpajzs: ${o.name} −${r}`);
@@ -433,13 +441,20 @@ function resolve(G) {
     // teli (3 kockás) védekező sor a közvetlen sebzés felét kivédi
     const warded = direct && liveVals(1 - i, DEFENSE_CELLS).length === 3;
     if (warded) direct = Math.ceil(direct / 2);
+    if (direct && act(1 - i, 'wall')) { effects.push(`🧱 Fal: ${o.name} kivédte a varázssebzést (${direct})`); direct = 0; }
     if (direct) { delta[1 - i] -= direct; effects.push(`⚡ Varázssebzés: ${o.name} −${direct}${warded ? ' (a teli védekező sor felét kivédte)' : ''}`); }
     if (act(i, 'bloodlust')) { delta[i] -= NUM.bloodlustHp * act(i, 'bloodlust'); effects.push(`🩸 Vérszomj: ${p.name} −${NUM.bloodlustHp * act(i, 'bloodlust')}`); }
     const pact = countPlayed(p, 'bloodpact');
     if (pact) { delta[i] -= NUM.pactHp * pact; effects.push(`🩸 Vérpakt: ${p.name} −${NUM.pactHp * pact}`); }
     if (act(i, 'heal')) { delta[i] += NUM.heal * act(i, 'heal'); effects.push(`💚 Gyógyítás: ${p.name} +${NUM.heal * act(i, 'heal')}`); }
   });
-  P.forEach((p, i) => setHp(p, p.hp + delta[i]));
+  P.forEach((p, i) => {
+    if (p.hp + delta[i] <= 0 && act(i, 'lastbreath')) {
+      delta[i] = 1 - p.hp;
+      effects.push(`🌬️ Utolsó lehelet: ${p.name} 1 életponttal talpon maradt`);
+    }
+    setHp(p, p.hp + delta[i]);
+  });
 
   // 5. Mana
   P.forEach((p, i) => { p.mana = p.mana + stats[i].mana - stats[i].spent; });
@@ -471,9 +486,23 @@ function resolve(G) {
       syncCurse(o);
     }
     if (removed) { o.diceCount += removed; effects.push(`🕊️ Átoktörés: ${o.name} Átkáról ${removed} kocka lekerült`); }
+    if (act(i, 'purify') && (o.curse > 0 || p.poison > 0)) {
+      const back = o.curse;
+      o.curses = [];
+      syncCurse(o);
+      o.diceCount += back;
+      p.poison = 0;
+      effects.push(`🌿 Tisztítás: ${p.name} megszabadult az Átoktól és a Méregtől${back ? ` (${back} kocka visszakerült: ${o.name})` : ''}`);
+    }
     if (act(i, 'poison')) { o.poison += 3 * act(i, 'poison'); effects.push(`🐍 Méreg: ${o.name} a következő körökben sebződik`); }
     for (let k = 0; k < 2 * act(i, 'wisdom'); k++) p.hand.push(drawCard());
     if (act(i, 'wisdom')) effects.push(`📜 Bölcsesség: ${p.name} +${2 * act(i, 'wisdom')} lap`);
+    if (p.buy) { p.hand.push(drawCard()); effects.push(`🛒 Extra húzás: ${p.name} +1 lap (${NUM.buyCost} mana)`); }
+    const mv = rowVals(p, 0);
+    if (abil(p, 'combo') && mv.length === 3 && mv.every(v => v === mv[0])) {
+      for (let k = 0; k < abil(p, 'combo'); k++) p.hand.push(drawCard());
+      effects.push(`🔷 Mana kombó: ${p.name} +${abil(p, 'combo')} lap`);
+    }
   });
 
   P.forEach((p, i) => {
@@ -499,13 +528,31 @@ function resolve(G) {
 
   // Új képességek: a következő körtől hatnak
   P.forEach((p, i) => {
-    for (const t of ABILITY_TYPES) {
+    for (const t of DISPELLABLE) {
       const n = act(i, t);
       if (!n) continue;
       p.abilities = { ...p.abilities, [t]: abil(p, t) + n };
       effects.push(`✨ ${p.name} új képessége: ${CARDS[t].name}${p.abilities[t] > 1 ? ` (×${p.abilities[t]})` : ''}`);
     }
   });
+
+  // Feloldás: az ellenfél legdrágább képessége elvész
+  P.forEach((p, i) => {
+    const o = P[1 - i];
+    for (const card of p.played.filter(c => c.type === 'dispel' && !cancelled[i].includes(c.uid))) {
+      const owned = DISPELLABLE.filter(t => abil(o, t) > 0);
+      if (!owned.length) { effects.push(`🕊️ Feloldás: ${o.name} nem rendelkezik képességgel`); break; }
+      // a kijátszó választása; ha az már nincs meg, a legdrágább
+      const t = owned.includes(card.pick) ? card.pick : owned.reduce((a, b) => (CARDS[b].cost > CARDS[a].cost ? b : a));
+      o.abilities = { ...o.abilities, [t]: abil(o, t) - 1 };
+      if (t === 'extra') o.diceCount = Math.max(1, o.diceCount - 1);
+      if (t === 'empower') o.diceCount = Math.max(1, o.diceCount - 2);
+      if (t === 'manarune') o.rune = Math.max(0, o.rune - 1);
+      effects.push(`🕊️ Feloldás: ${o.name} elveszítette ezt a képességét: ${CARDS[t].name}`);
+    }
+  });
+
+  P.forEach((p, i) => { if (act(i, 'silence')) { P[1 - i].muted = true; effects.push(`🤐 Némítás: ${P[1 - i].name} a következő körben nem játszhat ki azonnali lapot és nem vihet át kockát`); } });
 
   G.last = { stats, atkDmg, delta, destroyed, cancelled, effects };
   const cardsTxt = p => (p.played.length ? ` [${p.played.map(cardName).join(', ')}]` : '');
@@ -540,6 +587,7 @@ function readyNext(G, i) {
     p.keep = [];
     p.carried = [];
     p.played = [];
+    p.buy = 0;
   }
   G.last = null;
   startRound(G);
@@ -554,7 +602,7 @@ function renamePlayer(G, i, name) {
 function viewFor(G, i) {
   const hidden = ['draft', 'discard', 'place'].includes(G.phase);
   const players = G.players.map((p, k) => {
-    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, curseLeft: p.curses.reduce((m, c) => Math.max(m, c.left), 0), poison: p.poison, carried: p.carried, rune: p.rune, abilities: p.abilities || {} };
+    const base = { name: p.name, hp: p.hp, mana: p.mana, diceCount: p.diceCount, curse: p.curse, curseLeft: p.curses.reduce((m, c) => Math.max(m, c.left), 0), poison: p.poison, carried: p.carried, rune: p.rune, abilities: p.abilities || {}, muted: !!p.muted };
     if (k === i) {
       const played = G.phase === 'place' && !G.submitted[k] ? [...p.prePlayed, ...p.played] : p.played;
       return { ...base, hand: p.hand, handCount: p.hand.length, dice: p.dice, slots: p.slots, curseDice: p.curseDice, played, keep: p.keep, carry: p.carry };
@@ -595,7 +643,7 @@ function viewFor(G, i) {
 function botCardValue(bot, card) {
   const v = {
     extra: bot.diceCount < 7 ? 7 : 1, empower: bot.diceCount < 7 ? 8 : 1,
-    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
+    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, buyer: 3, combo: 2.5, dispel: 3.5, purify: 2.5, wall: 3, lastbreath: 2.5, silence: 3, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
     shield: 2.5, freeze: 4, counter: 3.5, vampire: 3.5, mirror: 3, poison: 4, bolt: 4, fate: 4,
     lucky: 4, heal: 3.5, sharpen: 3.5, stoneskin: 3, bloodlust: 3, shatter: 3, weaken: 3,
     cleanse: 2, wisdom: 2.5, flip: 2.5, reroll: 2,
@@ -663,6 +711,9 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     extra: () => bot.diceCount + bot.curse < MAX_DICE,
     empower: () => bot.diceCount + bot.curse < MAX_DICE - 1,
     muscle: () => true, hide: () => true, fortune: () => true, medic: () => true, runes: () => true,
+    buyer: () => true, combo: () => true, dispel: () => DISPELLABLE.some(t => abil(opp, t) > 0),
+    purify: () => opp.curse > 0 || bot.poison > 0, wall: () => bot.hp <= 40 * HPK && Math.random() < 0.6,
+    lastbreath: () => bot.hp <= 30 * HPK, silence: () => Math.random() < 0.6,
     curse: () => n >= 5,
     rage: () => atk() >= 6,
     shield: () => def() >= 9,
@@ -686,7 +737,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
 
   // Vérpakt: ha van elég életereje és van mire költeni, előbb ezt játssza ki
   const pact = bot.hand.find(c => c.type === 'bloodpact');
-  if (policy !== 'none' && pact && bot.hp > 20 * HPK && bot.hand.some(c => c.type !== 'bloodpact' && cost(c) > avail)) {
+  if (policy !== 'none' && pact && !bot.muted && bot.hp > 20 * HPK && bot.hand.some(c => c.type !== 'bloodpact' && cost(c) > avail)) {
     bot.hand.splice(bot.hand.indexOf(pact), 1);
     bot.played.push({ ...pact, locked: true });
     avail += 4;
@@ -695,6 +746,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
   const hand = [...bot.hand].sort((x, y) => botCardValue(bot, y) - botCardValue(bot, x));
   for (const card of hand) {
     if (avail < cost(card)) continue;
+    if (bot.muted && kindOf(card) !== 'reveal') continue;
     if (policy === 'none') continue;
     if (policy === 'random' && !(mask[card.uid] ?? (mask[card.uid] = Math.random() < 0.5))) continue;
     const want = wants[card.type];
@@ -725,6 +777,12 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
   }
 }
 
+// Extra húzás: ha van rá mana és hely a kézben, vesz egy lapot
+function botBuy(bot) {
+  bot.buy = 0;
+  if (abil(bot, 'buyer') && bot.hand.length < HAND_LIMIT && available(bot) >= NUM.buyCost) bot.buy = 1;
+}
+
 // Szerencse kovácsa: a leggyengébb harci kockát újradobja
 function botFortune(bot) {
   for (let k = 0; k < abil(bot, 'fortune'); k++) {
@@ -739,6 +797,7 @@ function botFortune(bot) {
 
 // A tálcán maradt legnagyobb kockát átviszi a következő körre
 function botKeep(bot) {
+  if (bot.muted) { bot.keep = []; return; }
   const spare = trayDice(bot);
   if (spare.length) bot.keep = [spare.reduce((x, y) => (bot.dice[y] > bot.dice[x] ? y : x))];
   // Medikus: ha nincs szabad kocka, a leggyengébb harci kockát viszi át a gyógyulásért
@@ -757,6 +816,7 @@ function botPlan(bot, opp) {
   botPlace(bot, botDefaultQueue(bot, opp));
   botFortune(bot);
   botPlayCards(bot, opp, 'wants');
+  botBuy(bot);
   botKeep(bot);
 }
 
@@ -780,7 +840,7 @@ function botWorth(p, o) {
   v += p.curses.reduce((s, c) => s + c.n * CURSE_DMG * c.left, 0); // még járó Átok-sebzés
   v += NUM.poison * o.poison;                                                // az ellenfélen lévő Méreg
   v += W.rune * p.rune;
-  v += 10 * abil(p, 'muscle') + 8 * abil(p, 'hide') + 6 * abil(p, 'fortune') + 8 * abil(p, 'medic') + 10 * abil(p, 'runes');
+  v += 10 * abil(p, 'muscle') + 8 * abil(p, 'hide') + 6 * abil(p, 'fortune') + 8 * abil(p, 'medic') + 10 * abil(p, 'runes') + 6 * abil(p, 'buyer') + 3 * abil(p, 'combo');
   v += (p.carry || []).reduce((s, x) => s + W.carry * x, 0);
   return v;
 }
@@ -829,6 +889,7 @@ function botPlanSmart(G, bi) {
     botPlace(b, opt.queue);
     botFortune(b);
     botPlayCards(b, opp, opt.policy, opt.mask);
+    botBuy(b);
     botKeep(b);
     if (spent(b) > b.mana + rowTotal(b, 0) + pactMana(b)) continue;
     let score = 0;
@@ -847,6 +908,7 @@ function botPlanSmart(G, bi) {
   botPlace(bot, best.queue);
   botFortune(bot);
   botPlayCards(bot, opp, best.policy, best.mask);
+  botBuy(bot);
   botKeep(bot);
 }
 
@@ -893,6 +955,7 @@ let joinTimer = null;
 const ui = {
   selected: null,
   targeting: null,
+  dispelPick: null, // Feloldás: ennek a lapnak még nincs kiválasztott célja
   notice: '',
   noticeTimer: null,
   seenEvents: 0,
@@ -967,7 +1030,10 @@ function onView(v) {
       played: [...me.played],
       hand: [...me.hand],
       fortuneUsed: 0,
+      buy: 0,
+      dispel: {},
     };
+    ui.dispelPick = null;
     ui.selected = 0;
     ui.targeting = null;
     ui.rollingUntil = performance.now() + 650;
@@ -1162,6 +1228,7 @@ function place(die, target) {
   if (from === target) return;
 
   if (target === 'keep') {
+    if (V.players[ME].muted) return flash('Némítás alatt nem vihetsz át kockát.');
     const limit = keepLimit(p);
     if (p.keep.length >= limit) {
       if (limit > 1) return flash(`Legfeljebb ${limit} kockát vihetsz át.`);
@@ -1222,6 +1289,7 @@ function playCard(uid) {
 
   if (ui.targeting === uid) { ui.targeting = null; return render(); }
   if (available(p) < cost(card)) return flash(notEnough(card, p));
+  if (V.players[ME].muted && kindOf(card) !== 'reveal') return flash('Némítás alatt nem játszhatsz ki azonnali lapot.');
   if ((card.type === 'extra' || card.type === 'empower') && V.players[ME].diceCount + V.players[ME].curse + p.played.reduce((n, c) => n + (c.type === 'extra' ? 1 : c.type === 'empower' ? 2 : 0), 0) >= MAX_DICE) {
     return flash(`Már elérted a ${MAX_DICE} kockás maximumot.`);
   }
@@ -1257,6 +1325,12 @@ function playCard(uid) {
   } else {
     p.played.push(card);
     if (card.type === 'curse') flash('Átok: tegyél kockákat az Átok sorba (vagy 4-es billentyű).');
+    if (card.type === 'dispel') {
+      const owned = DISPELLABLE.filter(t => abil(V.players[OPP()], t) > 0);
+      if (owned.length === 1) { W.dispel[card.uid] = owned[0]; flash(`Feloldás: ${CARDS[owned[0]].name}`); }
+      else if (owned.length > 1) ui.dispelPick = card.uid;
+      else flash('Az ellenfélnek most nincs képessége (ha a felfedésig szerez, a legdrágábbat veszed el).');
+    }
   }
   render();
 }
@@ -1302,6 +1376,8 @@ function unplayCard(uid) {
   if (card.locked) return flash(`A(z) ${cardName(card)} már hatott, nem vehető vissza.`);
   p.played.splice(i, 1);
   p.hand.push(card);
+  if (W.dispel) delete W.dispel[uid];
+  if (ui.dispelPick === uid) ui.dispelPick = null;
   if (card.type === 'curse' && !hasPlayed(p, 'curse')) p.curseDice = [];
   render();
 }
@@ -1317,7 +1393,7 @@ function endTurn() {
   ui.targeting = null;
   act({
     a: 'submit',
-    turn: { dice: W.dice, slots: W.slots, curseDice: W.curseDice, keep: W.keep, played: W.played.map(c => c.uid) },
+    turn: { dice: W.dice, slots: W.slots, curseDice: W.curseDice, keep: W.keep, played: W.played.map(c => c.uid), buy: W.buy || 0, dispel: W.dispel || {} },
   });
 }
 
@@ -1420,6 +1496,7 @@ function buildSides() {
   el.addEventListener('click', e => {
     if (!canEdit()) return;
     if (e.target.closest('[data-fortune]')) return useFortune();
+    if (e.target.closest('[data-buy]')) return toggleBuy();
     const cardEl = e.target.closest('.card');
     if (cardEl) {
       const uid = +cardEl.dataset.uid;
@@ -1505,15 +1582,27 @@ const backHtml = (rolling = false) => `<div class="die back${rolling ? ' rolling
 // A játékos képességei a neve alatt; a Szerencse kovácsa itt használható
 function abilityChips(p, isMe) {
   const ab = p.abilities || {};
-  return ABILITY_TYPES.filter(t => ab[t]).map(t => {
+  return [...ABILITY_TYPES, 'extra', 'empower'].filter(t => ab[t]).map(t => {
     const c = CARDS[t];
     const n = ab[t] > 1 ? ` ×${ab[t]}` : '';
+    if (t === 'buyer' && isMe && V.phase === 'place' && canEdit() && W) {
+      return `<span class="chip ability usable${W.buy ? ' spent' : ''}" data-buy="1" data-tip="<b>${c.name}</b><br>${esc(c.text)}">${c.glyph} ${W.buy ? `megvéve (−${NUM.buyCost} mana) · visszavonás` : `plusz lap: ${NUM.buyCost} mana`}</span>`;
+    }
     if (t === 'fortune' && isMe && V.phase === 'place' && canEdit() && W) {
       const left = ab[t] - (W.fortuneUsed || 0);
       return `<span class="chip ability usable${left ? '' : ' spent'}" data-fortune="1" data-tip="<b>${c.name}</b><br>${esc(c.text)}">${c.glyph} ${c.name}: ${left ? `újradobás (${left})` : 'elhasználva'}</span>`;
     }
     return `<span class="chip ability" data-tip="<b>Képesség: ${c.name}</b><br>${esc(c.text)}">${c.glyph} ${c.name}${n}</span>`;
   }).join('');
+}
+
+function toggleBuy() {
+  if (!canEdit() || !W) return;
+  if (W.buy) { W.buy = 0; return render(); }
+  if (available(W) < NUM.buyCost) return flash(`Az Extra húzáshoz ${NUM.buyCost} mana kell.`);
+  W.buy = 1;
+  render();
+  flash(`🛒 A kör végén kapsz egy plusz lapot (−${NUM.buyCost} mana).`);
 }
 
 function useFortune() {
@@ -1657,6 +1746,7 @@ function render() {
       (isMe && p.carry && p.carry.length ? `<span class="chip keep" data-tip="${TIPS.keep}">📦 Átvitt kocka: ${p.carry.join(', ')}</span>` : '') +
       (p.rune ? `<span class="chip rune" data-tip="${TIPS.rune}">💠 Manarúna: +${p.rune}/kör</span>` : '') +
       abilityChips(p, isMe) +
+      (p.muted ? `<span class="chip curse" data-tip="<b>Némítás</b><br>Ebben a körben nem játszhat ki azonnali lapot, és nem vihet át kockát.">🤐 Némítva</span>` : '') +
       (p.curse ? `<span class="chip curse" data-tip="${TIPS.curse}">☠ Átok: −${CURSE_DMG * p.curse}/kör az ellenfélnek (még ${p.curseLeft} kör)</span>` : '') +
       (p.poison ? `<span class="chip poison" data-tip="${TIPS.poison}">🐍 Mérgezett: még ${p.poison} kör</span>` : '') +
       (status ? `<span class="chip status">${status}</span>` : '');
@@ -1736,12 +1826,12 @@ function renderOverlay() {
 
   const d = V.draft;
   const opp = V.players[OPP()].name;
-  document.getElementById('draft-title').textContent = `${V.round}. kör — kártyahúzás` + (V.round === 1 ? ` (${d.pick}/${d.size})` : '');
+  document.getElementById('draft-title').textContent = `${V.round}. kör — kártyahúzás (${d.pick}/${d.size})`;
   document.getElementById('draft-sub').textContent = d.chosen !== null
     ? `Várakozás: ${opp} még választ…`
     : d.pick > 1
       ? `Ezeket ${opp} adta át. Válassz egyet, a többit visszaadod.`
-      : V.round === 1 ? 'Válassz egy lapot. A maradék kettőt továbbadod az ellenfelednek.' : 'Válassz egy lapot. A másikat eldobod.';
+      : d.size > 2 ? 'Válassz egy lapot. A maradékot továbbadod az ellenfelednek.' : 'Válassz egy lapot. A másikat továbbadod az ellenfelednek.';
   document.getElementById('draft-cards').innerHTML = d.pack.map(c =>
     cardHtml(c, ['big', d.chosen === c.uid && 'chosen', d.chosen !== null && d.chosen !== c.uid && 'dimmed'].filter(Boolean).join(' '))
   ).join('');
@@ -1780,6 +1870,10 @@ function renderCenter() {
       if (isRolling()) msg.innerHTML = '🎲 <b>Gurulnak a kockák…</b>';
       else if (V.submitted[ME]) {
         msg.innerHTML = `✔ <b>Leadtad a lépésed</b><br><small>${V.submitted[OPP()] ? 'Mindjárt jön a felfedés…' : `Várakozás: ${esc(opp.name)} még gondolkodik…`}</small>`;
+      } else if (ui.dispelPick) {
+        const owned = DISPELLABLE.filter(t => abil(V.players[OPP()], t) > 0);
+        msg.innerHTML = `🕊️ <b>Feloldás</b><br><small>Melyik képességét veszed el?</small><div class="dispel-picks">` +
+          owned.map(t => `<button class="btn small" data-dispel-pick="${t}">${CARDS[t].glyph} ${CARDS[t].name}${abil(V.players[OPP()], t) > 1 ? ` ×${abil(V.players[OPP()], t)}` : ''}</button>`).join('') + '</div>';
       } else if (ui.targeting !== null) {
         const card = W && W.hand.find(c => c.uid === ui.targeting);
         msg.innerHTML = `🎯 <b>${ui.targeting === 'fortune' ? 'Szerencse kovácsa' : card ? cardName(card) : ''}</b><br><small>Kattints egy kockára (a mana sorban lévőkre nem lehet). Esc: mégse.</small>`;
@@ -2265,6 +2359,16 @@ function initMenu() {
 const nextOrSkip = () => (ui.anim ? (ui.anim.skip = true) : readyUp());
 document.getElementById('next').addEventListener('click', nextOrSkip);
 document.getElementById('restart').addEventListener('click', nextOrSkip);
+
+// Feloldás: képesség kiválasztása a középső panelen
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-dispel-pick]');
+  if (!b || !ui.dispelPick || !W) return;
+  W.dispel[ui.dispelPick] = b.dataset.dispelPick;
+  ui.dispelPick = null;
+  flash(`Feloldás: ${CARDS[b.dataset.dispelPick].name}`);
+  render();
+});
 
 document.addEventListener('keydown', e => {
   if (!V || !document.getElementById('menu').hidden) return;

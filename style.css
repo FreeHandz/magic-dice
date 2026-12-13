@@ -941,3 +941,7 @@ kbd { background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0 4px; fon
 .chip.ability { background: #5f370e; color: #fefcbf; border: 1px solid #d69e2e; }
 .chip.ability.usable { cursor: pointer; animation: cell-hint 1.6s ease-in-out infinite; }
 .chip.ability.usable.spent { cursor: default; animation: none; opacity: 0.6; }
+.chip.ability[data-buy] { cursor: pointer; }
+
+.dispel-picks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+.dispel-picks .btn { padding: 4px 10px; font-size: 0.8rem; }
