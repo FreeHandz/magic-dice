@@ -1,6 +1,16 @@
 # Magic Dice
 
-Böngészős kockapárbaj varázslatokkal. Jelenleg egy játékos játszik egy bot ellen.
+Böngészős kockapárbaj varázslatokkal. Bot ellen vagy online, egy barátod ellen lehet vele játszani.
+
+Élő változat: https://freehandz.github.io/magic-dice/
+
+## Online játék
+
+- Az egyik játékos a menüben az **Online játék létrehozása** gombra kattint, és elküldi a kapott linket.
+- A barátja megnyitja a linket, beírja a nevét, és csatlakozik.
+- A játék a házigazda böngészőjében fut. A két böngésző közvetlenül (WebRTC) kapcsolódik egymáshoz.
+- A kapcsolat felépítéséhez a [PeerJS](https://peerjs.com/) ingyenes nyilvános szerverét használja, így külön szerverre nincs szükség.
+- A házigazda oldalát nyitva kell tartani. Ha a vendég kilép, ugyanazzal a linkkel visszatérhet.
 
 ## Játék
 

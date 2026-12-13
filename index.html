@@ -10,7 +10,11 @@
   <header>
     <h1>Magic Dice</h1>
     <div id="round" class="round"></div>
+    <span id="conn" class="conn" hidden></span>
+    <button id="btn-leave" class="btn small-btn">Menü</button>
   </header>
+
+  <div id="banner" class="banner" hidden></div>
 
   <main class="board">
     <section class="side" data-player="0"></section>
@@ -26,7 +30,7 @@
         Lehelyezett kockára kattintva visszakerül a tálcára.<br>
         1 / 2 / 3 / 4: kiválasztott kocka a mana / támadás / védekezés / Átok sorba<br>
         Kézben lévő lapra kattintva kijátszod, kijátszottra kattintva visszaveszed.<br>
-        Szóköz / Enter: dobás · kör vége · következő kör
+        Szóköz / Enter: kör vége · következő kör
       </p>
     </section>
 
@@ -44,6 +48,42 @@
     </div>
   </div>
 
+  <div id="menu" class="overlay">
+    <div class="modal menu">
+      <h2 class="menu-title">Magic Dice</h2>
+      <p class="muted">Kockapárbaj varázslatokkal</p>
+
+      <label class="menu-label">A neved
+        <input id="menu-name" class="menu-input" maxlength="20" placeholder="pl. Merlin">
+      </label>
+
+      <p id="join-hint" class="join-hint" hidden>Meghívtak egy játékba! Írd be a neved, és kattints a <b>Csatlakozás</b> gombra.</p>
+
+      <div id="menu-buttons" class="menu-buttons">
+        <button id="btn-host" class="btn primary">Online játék létrehozása</button>
+        <button id="btn-bot" class="btn">Játék a bot ellen</button>
+      </div>
+
+      <div id="join-row" class="join-row">
+        <input id="menu-code" class="menu-input" maxlength="8" placeholder="Játékkód" autocomplete="off">
+        <button id="btn-join" class="btn primary">Csatlakozás</button>
+      </div>
+
+      <div id="host-box" class="host-box" hidden>
+        <p>Küldd el ezt a linket a barátodnak:</p>
+        <div class="link-row">
+          <input id="host-link" class="menu-input" readonly>
+          <button id="btn-copy" class="btn">Másolás</button>
+        </div>
+        <p class="muted">Kód: <b id="host-code"></b> · Várakozás a barátodra… <span class="spinner"></span></p>
+        <p class="muted small">Ezt az oldalt hagyd nyitva: a játék a te böngésződben fut.</p>
+      </div>
+
+      <p id="menu-status" class="notice"></p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="cards.js"></script>
   <script src="game.js"></script>
 </body>

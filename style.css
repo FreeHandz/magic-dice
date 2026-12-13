@@ -569,6 +569,76 @@ h1 { filter: drop-shadow(0 0 14px #b794f490); }
 .modal.discarding .draft-cards { gap: 10px; }
 .draft-cards .card.discard:hover { box-shadow: 0 0 0 3px var(--danger), 0 6px 16px #0008; }
 
+/* ---- Menü, kapcsolat ---- */
+
+header { position: relative; align-items: center; }
+.conn {
+  font-size: 0.75rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #22543d;
+  color: #c6f6d5;
+}
+.conn[hidden] { display: none; }
+.small-btn { padding: 5px 12px; font-size: 0.8rem; }
+
+.banner {
+  max-width: 900px;
+  margin: 4px auto 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #742a2a;
+  color: #fed7d7;
+  text-align: center;
+  font-weight: 600;
+}
+.banner[hidden] { display: none; }
+
+#menu { z-index: 20; background: #0b0812aa; }
+.modal.menu { max-width: 460px; display: flex; flex-direction: column; gap: 14px; }
+.menu-title {
+  font-size: 2.2rem;
+  letter-spacing: 0.08em;
+  background: linear-gradient(90deg, var(--p0), #b794f4, var(--p1));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.modal.menu > p { margin: 0; }
+.menu-label { display: flex; flex-direction: column; gap: 6px; text-align: left; font-weight: 600; font-size: 0.9rem; }
+.menu-input {
+  font: inherit;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff2a;
+  background: #0f0b1c;
+  color: var(--text);
+  min-width: 0;
+}
+.menu-input:focus { outline: 2px solid #b794f4; }
+.menu-buttons { display: flex; flex-direction: column; gap: 8px; }
+.menu-buttons [hidden], .menu-buttons[hidden], .join-row[hidden], .host-box[hidden], .join-hint[hidden] { display: none; }
+.join-row, .link-row { display: flex; gap: 8px; }
+.join-row .menu-input { flex: 1; text-transform: uppercase; letter-spacing: 0.15em; }
+.link-row .menu-input { flex: 1; font-size: 0.8rem; }
+.host-box { display: flex; flex-direction: column; gap: 8px; }
+.host-box p { margin: 0; }
+.join-hint { margin: 0; padding: 8px 10px; border-radius: 10px; background: #2c5282; color: #ebf8ff; }
+.spinner {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border: 2px solid #b794f4;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.chip.status { background: #2a4365; color: #bee3f8; }
+.draft-cards .card.chosen { box-shadow: 0 0 0 3px #68d391, 0 6px 16px #0008; transform: translateY(-4px); }
+.draft-cards .card.dimmed { opacity: 0.35; }
+
 @media (max-width: 1000px) {
   .board { grid-template-columns: 1fr; }
   .center { order: 0; }

@@ -54,8 +54,6 @@ const CARDS = {
                text: 'Az ellenfél a következő 3 kör elején 2 sebzést kap.' },
   cleanse:   { name: 'Átoktörés',      cost: 6,  glyph: '🕊️', theme: 'holy',   kind: 'reveal',
                text: 'Az ellenfél Átkáról 2 kocka lekerül, és visszakerül a dobásába.' },
-  manasteal: { name: 'Manalopás',      cost: 4,  glyph: '💧', theme: 'mana',   kind: 'reveal',
-               text: 'Ellopsz legfeljebb 6 manát az ellenféltől.' },
   wisdom:    { name: 'Bölcsesség',     cost: 3,  glyph: '📜', theme: 'gold',   kind: 'reveal',
                text: 'Húzz 2 lapot a kör végén.' },
   counter:   { name: 'Ellenvarázs',    cost: 8,  glyph: '🚫', theme: 'arcane', kind: 'reveal',
