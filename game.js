@@ -1414,8 +1414,8 @@ const backHtml = (rolling = false) => `<div class="die back${rolling ? ' rolling
 function cardHtml(card, extraCls = '') {
   const c = CARDS[card.type];
   return `<div class="card t-${c.theme} ${extraCls}" data-uid="${card.uid}" title="${esc(c.name)}: ${esc(c.text)}">
-    <div class="card-top"><span class="card-name">${c.name}</span><span class="card-cost">${c.cost}</span></div>
-    <div class="card-art">${cardArt(card.type)}</div>
+    <div class="card-top"><span class="card-name${c.name.split(' ').some(w => w.length >= 14) ? ' long' : ''}">${c.name}</span></div>
+    <div class="card-art">${cardArt(card.type)}<span class="card-cost" title="Mana költség">${c.cost}</span></div>
     <div class="card-text">${c.text}</div>
   </div>`;
 }

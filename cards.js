@@ -130,49 +130,67 @@ function seededRandom(str) {
 }
 
 const artCache = {};
+// Fametszet-hatású kép: a lap jele tintával nyomva, pergamen alapon,
+// körülötte gravírozott sugarak és varázskör. A téma színe adja a tintát.
 function cardArt(type) {
   if (artCache[type]) return artCache[type];
   const c = CARDS[type];
   const [hi, lo] = THEMES[c.theme];
   const rnd = seededRandom(type);
   const cx = 50, cy = 31;
+  const PARCH = '#f1e5c6';
+  const rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255);
+  const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  const L = rgb(lo), H = rgb(hi), P = rgb(PARCH);
+  // 4 tónus: mély tinta, színes tinta, halvány szín, pergamen
+  const tones = [mix(L, [0, 0, 0], 0.25), mix(L, H, 0.45), mix(H, P, 0.55), P];
+  const fn = ch => `<feFunc${'RGB'[ch]} type="discrete" tableValues="${tones.map(t => t[ch].toFixed(3)).join(' ')}"/>`;
 
-  // Hexagram a varázskörben
   const tri = off => [0, 1, 2].map(k => {
     const a = off + k * (Math.PI * 2 / 3);
     return `${(cx + 17 * Math.cos(a)).toFixed(1)},${(cy + 17 * Math.sin(a)).toFixed(1)}`;
   }).join(' ');
 
-  const rays = Array.from({ length: 12 }, (_, k) => {
-    const a = k * Math.PI / 6 + rnd() * 0.2;
-    return `<line x1="${cx}" y1="${cy}" x2="${(cx + 70 * Math.cos(a)).toFixed(1)}" y2="${(cy + 70 * Math.sin(a)).toFixed(1)}"/>`;
+  // sűrű, finom sugarak, mint egy rézmetszeten
+  const rays = Array.from({ length: 48 }, (_, k) => {
+    const a = k * Math.PI / 24 + (rnd() - 0.5) * 0.03;
+    const r0 = 24 + rnd() * 2;
+    return `<line x1="${(cx + r0 * Math.cos(a)).toFixed(1)}" y1="${(cy + r0 * Math.sin(a)).toFixed(1)}" x2="${(cx + 70 * Math.cos(a)).toFixed(1)}" y2="${(cy + 70 * Math.sin(a)).toFixed(1)}" stroke-width="${(0.18 + rnd() * 0.25).toFixed(2)}"/>`;
   }).join('');
 
-  const sparkles = Array.from({ length: 9 }, () => {
-    const x = (rnd() * 100).toFixed(1), y = (rnd() * 60).toFixed(1), s = (0.6 + rnd() * 1.6).toFixed(2);
-    return `<path transform="translate(${x} ${y}) scale(${s})" d="M0,-2 L0.5,-0.5 L2,0 L0.5,0.5 L0,2 L-0.5,0.5 L-2,0 L-0.5,-0.5 Z"/>`;
+  const stars = Array.from({ length: 6 }, () => {
+    const a = rnd() * Math.PI * 2, r = 27 + rnd() * 14;
+    const x = (cx + r * Math.cos(a) * 1.4).toFixed(1), y = (cy + r * Math.sin(a) * 0.75).toFixed(1), s = (0.5 + rnd() * 0.8).toFixed(2);
+    return `<path transform="translate(${x} ${y}) scale(${s})" d="M0,-2.4 L0.45,-0.45 L2.4,0 L0.45,0.45 L0,2.4 L-0.45,0.45 L-2.4,0 L-0.45,-0.45 Z"/>`;
   }).join('');
 
   return (artCache[type] = `<svg class="art-svg" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
-      <radialGradient id="bg-${type}" cx="50%" cy="52%" r="75%">
-        <stop offset="0" stop-color="${hi}" stop-opacity=".95"/>
-        <stop offset=".4" stop-color="${lo}"/>
-        <stop offset="1" stop-color="#06030d"/>
+      <radialGradient id="wash-${type}" cx="50%" cy="52%" r="60%">
+        <stop offset="0" stop-color="${hi}" stop-opacity=".38"/>
+        <stop offset=".55" stop-color="${hi}" stop-opacity=".1"/>
+        <stop offset="1" stop-color="${lo}" stop-opacity=".25"/>
       </radialGradient>
-      <filter id="glow-${type}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+      <filter id="ink-${type}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feComponentTransfer>${fn(0)}${fn(1)}${fn(2)}</feComponentTransfer>
+        <feMorphology operator="erode" radius=".25" in="SourceAlpha" result="a"/>
+        <feComposite in2="a" operator="in"/>
+      </filter>
     </defs>
-    <rect width="100" height="60" fill="url(#bg-${type})"/>
-    <g stroke="${hi}" stroke-width=".4" opacity=".22">${rays}</g>
-    <g fill="none" stroke="${hi}" opacity=".55">
-      <circle cx="${cx}" cy="${cy}" r="23" stroke-width=".6" stroke-dasharray="1.6 1.2"/>
-      <circle cx="${cx}" cy="${cy}" r="19.5" stroke-width=".35"/>
-      <polygon points="${tri(-Math.PI / 2)}" stroke-width=".4"/>
-      <polygon points="${tri(Math.PI / 2)}" stroke-width=".4"/>
+    <rect width="100" height="60" fill="${PARCH}"/>
+    <rect width="100" height="60" fill="url(#wash-${type})"/>
+    <g stroke="${lo}" opacity=".45">${rays}</g>
+    <g fill="none" stroke="${lo}" opacity=".7">
+      <circle cx="${cx}" cy="${cy}" r="23" stroke-width=".5" stroke-dasharray=".8 1.4"/>
+      <circle cx="${cx}" cy="${cy}" r="20.5" stroke-width=".55"/>
+      <circle cx="${cx}" cy="${cy}" r="19.6" stroke-width=".25"/>
+      <polygon points="${tri(-Math.PI / 2)}" stroke-width=".35"/>
+      <polygon points="${tri(Math.PI / 2)}" stroke-width=".35"/>
     </g>
-    <circle cx="${cx}" cy="${cy}" r="16" fill="${hi}" opacity=".6" filter="url(#glow-${type})"/>
-    <g fill="#fff" opacity=".85">${sparkles}</g>
-    <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="central" font-size="32"
+    <circle cx="${cx}" cy="${cy}" r="15.5" fill="${PARCH}" opacity=".85"/>
+    <g fill="${lo}" opacity=".75">${stars}</g>
+    <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="central" font-size="25" filter="url(#ink-${type})"
       font-family="'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif">${c.glyph}</text>
   </svg>`);
 }
