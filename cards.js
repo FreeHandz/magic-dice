@@ -97,6 +97,8 @@ const CARDS = {
                text: 'A következő körtől minden kör elején +1 manát kapsz. Halmozódik.' },
   split:     { name: 'Hasítás',        cost: 2,  glyph: '✂️', theme: 'ice',    kind: 'target',
                text: 'Egy legalább 2-es kockádat két kockára vágod, az összegük az eredeti érték. Nem lehet a mana sorban.' },
+  empower:   { name: 'Erősítés',       cost: 20, glyph: '💪', theme: 'gold',   kind: 'reveal',
+               text: 'A következő körtől végleg kettővel több kockával dobsz (legfeljebb 9 kockád lehet).' },
 };
 const CARD_TYPES = Object.keys(CARDS);
 

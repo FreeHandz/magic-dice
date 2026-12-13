@@ -419,10 +419,11 @@ function resolve(G) {
       syncCurse(p);
       p.diceCount -= p.curseDice.length;
     }
-    if (act(i, 'extra')) {
-      const add = Math.min(act(i, 'extra'), MAX_DICE - p.diceCount - p.curse);
+    const want = act(i, 'extra') + 2 * act(i, 'empower');
+    if (want) {
+      const add = Math.min(want, MAX_DICE - p.diceCount - p.curse);
       p.diceCount += Math.max(0, add);
-      if (add < act(i, 'extra')) effects.push(`🎲 ${p.name} elérte a ${MAX_DICE} kockás maximumot`);
+      if (add < want) effects.push(`🎲 ${p.name} elérte a ${MAX_DICE} kockás maximumot`);
     }
     p.rune += act(i, 'manarune');
     if (act(i, 'manarune')) effects.push(`💠 Manarúna: ${p.name} mostantól körönként +${p.rune} manát kap`);
@@ -540,7 +541,7 @@ function viewFor(G, i) {
 
 function botCardValue(bot, card) {
   const v = {
-    extra: bot.diceCount < 7 ? 7 : 1, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
+    extra: bot.diceCount < 7 ? 7 : 1, empower: bot.diceCount < 7 ? 8 : 1, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
     shield: 2.5, freeze: 4, counter: 3.5, vampire: 3.5, mirror: 3, poison: 4, bolt: 4, fate: 4,
     lucky: 4, heal: 3.5, sharpen: 3.5, stoneskin: 3, bloodlust: 3, shatter: 3, weaken: 3,
     cleanse: 2, wisdom: 2.5, flip: 2.5, reroll: 2,
@@ -606,6 +607,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     flip: () => { const w = weakest(); return w !== null && bot.dice[w] <= 2; },
     fate: () => { const w = weakest(); return w !== null && bot.dice[w] <= 3; },
     extra: () => bot.diceCount + bot.curse < MAX_DICE,
+    empower: () => bot.diceCount + bot.curse < MAX_DICE - 1,
     curse: () => n >= 5,
     rage: () => atk() >= 6,
     shield: () => def() >= 9,
@@ -1139,7 +1141,7 @@ function playCard(uid) {
 
   if (ui.targeting === uid) { ui.targeting = null; return render(); }
   if (available(p) < cost(card)) return flash(notEnough(card, p));
-  if (card.type === 'extra' && V.players[ME].diceCount + V.players[ME].curse + p.played.filter(c => c.type === 'extra').length >= MAX_DICE) {
+  if ((card.type === 'extra' || card.type === 'empower') && V.players[ME].diceCount + V.players[ME].curse + p.played.reduce((n, c) => n + (c.type === 'extra' ? 1 : c.type === 'empower' ? 2 : 0), 0) >= MAX_DICE) {
     return flash(`Már elérted a ${MAX_DICE} kockás maximumot.`);
   }
 
