@@ -52,7 +52,9 @@ const cost = c => CARDS[c.type].cost;
 const kindOf = c => CARDS[c.type].kind;
 const cardName = c => CARDS[c.type].name;
 const sumCells = (p, cells) => cells.reduce((s, k) => s + (p.slots[k] === null ? 0 : p.dice[p.slots[k]]), 0);
-const rowSum = (p, r) => sumCells(p, [0, 1, 2].map(c => r * 3 + c));
+// a támadó és védekező sorban a kockák NUM.fightDie-szoros értéket érnek, a mana sorban egyszereset
+const dieMul = r => (r === 0 ? 1 : NUM.fightDie);
+const rowSum = (p, r) => sumCells(p, [0, 1, 2].map(c => r * 3 + c)) * dieMul(r);
 // Teli sor: +3, ha mindhárom kocka egyforma: még +3
 const bonusOf = vals => (vals.length < 3 ? 0 : FULL_ROW_BONUS + (vals.every(v => v === vals[0]) ? SAME_ROW_BONUS : 0));
 const rowVals = (p, r) => [0, 1, 2].map(c => p.slots[r * 3 + c]).filter(d => d !== null).map(d => p.dice[d]);
@@ -260,7 +262,8 @@ function draftPick(G, i, uid) {
   d.choice = [null, null];
 
   if (d.packs[0].length === 1) {
-    [0, 1].forEach(k => G.players[k].hand.push(d.packs[k].pop()));
+    // az 1. körben a maradék lap az ellenfélhez kerül, később eldobódik
+    if (G.round === 1) [0, 1].forEach(k => G.players[k].hand.push(d.packs[k].pop()));
     G.draft = null;
     if (G.players.some(p => p.hand.length > HAND_LIMIT)) G.phase = 'discard';
     else rollAll(G);
@@ -385,7 +388,7 @@ function resolve(G) {
   // Sorbónusz: Harmónia duplázza, az ellenfél Széthúzása eltörli (támadás, védekezés)
   const harmonyMul = i => 2 ** act(i, 'harmony');
   const fightBonus = (i, cells) => (act(1 - i, 'discord') ? 0 : bonusWith(P[i], liveVals(i, cells)) * harmonyMul(i));
-  const liveSum = (i, cells) => liveVals(i, cells).reduce((s, v) => s + v, 0) + fightBonus(i, cells);
+  const liveSum = (i, cells) => liveVals(i, cells).reduce((s, v) => s + v, 0) * NUM.fightDie + fightBonus(i, cells);
 
   // 2. Támadás / védekezés
   const stats = P.map((p, i) => {
@@ -426,8 +429,11 @@ function resolve(G) {
       delta[i] += h;
       effects.push(`🦇 Vámpírharapás: ${p.name} +${h}`);
     }
-    const direct = NUM.bolt * act(i, 'bolt') + NUM.fireball * act(i, 'fireball');
-    if (direct) { delta[1 - i] -= direct; effects.push(`⚡ Varázssebzés: ${o.name} −${direct}`); }
+    let direct = NUM.bolt * act(i, 'bolt') + NUM.fireball * act(i, 'fireball');
+    // teli (3 kockás) védekező sor a közvetlen sebzés felét kivédi
+    const warded = direct && liveVals(1 - i, DEFENSE_CELLS).length === 3;
+    if (warded) direct = Math.ceil(direct / 2);
+    if (direct) { delta[1 - i] -= direct; effects.push(`⚡ Varázssebzés: ${o.name} −${direct}${warded ? ' (a teli védekező sor felét kivédte)' : ''}`); }
     if (act(i, 'bloodlust')) { delta[i] -= NUM.bloodlustHp * act(i, 'bloodlust'); effects.push(`🩸 Vérszomj: ${p.name} −${NUM.bloodlustHp * act(i, 'bloodlust')}`); }
     const pact = countPlayed(p, 'bloodpact');
     if (pact) { delta[i] -= NUM.pactHp * pact; effects.push(`🩸 Vérpakt: ${p.name} −${NUM.pactHp * pact}`); }
@@ -1730,12 +1736,12 @@ function renderOverlay() {
 
   const d = V.draft;
   const opp = V.players[OPP()].name;
-  document.getElementById('draft-title').textContent = `${V.round}. kör — kártyahúzás (${d.pick}/${d.size})`;
+  document.getElementById('draft-title').textContent = `${V.round}. kör — kártyahúzás` + (V.round === 1 ? ` (${d.pick}/${d.size})` : '');
   document.getElementById('draft-sub').textContent = d.chosen !== null
     ? `Várakozás: ${opp} még választ…`
     : d.pick > 1
       ? `Ezeket ${opp} adta át. Válassz egyet, a többit visszaadod.`
-      : 'Válassz egy lapot. A maradék kettőt továbbadod az ellenfelednek.';
+      : V.round === 1 ? 'Válassz egy lapot. A maradék kettőt továbbadod az ellenfelednek.' : 'Válassz egy lapot. A másikat eldobod.';
   document.getElementById('draft-cards').innerHTML = d.pack.map(c =>
     cardHtml(c, ['big', d.chosen === c.uid && 'chosen', d.chosen !== null && d.chosen !== c.uid && 'dimmed'].filter(Boolean).join(' '))
   ).join('');
@@ -2144,8 +2150,8 @@ const TIPS = {
   hp: `<b>Életpont</b><br>Mindkét játékos ${MAX_HP} életponttal indul. Aki 0-ra esik, veszít.`,
   manaBank: '<b>Összegyűjtött mana</b><br>A mana sor értéke minden körben hozzáadódik. Ebből fizeted a lapokat, a maradék a következő körökre is megmarad.',
   mana: '<b>Mana sor</b><br>Az ide tett kockák összege manát ad, amit már ebben a körben elkölthetsz.<br>A mana sorban lévő kockára nem hat az Újradobás, a Kockafordítás és a Sorsfordító.',
-  attack: '<b>Támadás sor</b><br>A kockák összege a támadásod. Az ellenfél ennyit sebződik, mínusz az ő védekezése (legalább 0).',
-  defense: '<b>Védekezés sor</b><br>A kockák összege a védekezésed. Ennyivel kevesebbet sebez rád az ellenfél támadása.',
+  attack: `<b>Támadás sor</b><br>Minden kocka ${NUM.fightDie}-szeres értéket ér, ezek összege a támadásod. Az ellenfél ennyit sebződik, mínusz az ő védekezése (legalább 0).`,
+  defense: `<b>Védekezés sor</b><br>Minden kocka ${NUM.fightDie}-szeres értéket ér, ezek összege a védekezésed. Ennyivel kevesebbet sebez rád az ellenfél támadása.<br>Ha a sorban 3 kocka van, a Villám és a Tűzgolyó sebzésének felét is kivédi.`,
   bonus: `<b>Sorbónusz</b><br>Ha egy sorban 3 kocka van: +${FULL_ROW_BONUS}.<br>Ha a három kocka egyforma: még +${SAME_ROW_BONUS}.<br>Ha a Rombolás vagy a Gyengítés elvesz egy kockát, a bónusz is elvész.`,
   curse: `<b>Átok</b><br>Az ide tett kockák ${CURSE_ROUNDS} körre kikerülnek a dobásodból. Ezalatt minden kör elején az ellenfél kockánként ${CURSE_DMG} sebzést kap, utána a kockák visszatérnek.`,
   keep: '<b>Átvitel</b><br>Egy kockát félretehetsz (Időkapszulával hármat): ebben a körben nem számít, de a következő körben ugyanezzel az értékkel a dobásod mellé kapod (plusz kockaként). Az ellenfél Pecsétje elveheti.',

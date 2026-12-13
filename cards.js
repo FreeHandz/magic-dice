@@ -15,6 +15,7 @@ const NUM = {
   stoneskin: 18,    // Kőbőr
   poison: 6,       // Méreg: sebzés körönként (3 körig)
   pactHp: 9,       // Vérpakt: életpont-veszteség
+  fightDie: 2,     // a támadó és védekező sor kockái ennyiszeres értéket érnek
   muscle: 2,       // Izomerő: +támadás minden körben
   hide: 2,         // Kemény bőr: +védekezés minden körben
   medic: 5,        // Medikus: gyógyulás átvitt kockánként
