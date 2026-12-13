@@ -620,6 +620,10 @@ const ui = {
   gameId: null,
   rollId: -1,
   rollingUntil: 0,
+  anim: null,       // éppen futó felfedési animáció
+  revealKey: null,  // melyik kör felfedését játszottuk már le
+  caption: '',      // a középső üzenet felülírása animáció közben
+  justPlayed: null, // az épp kijátszott lap (felvillan)
 };
 
 const OPP = () => 1 - ME;
@@ -657,6 +661,9 @@ function broadcast() {
 }
 
 function onView(v) {
+  const prev = V && V.gameId === v.gameId && V.phase === 'place'
+    ? V.players.map((p, i) => ({ hp: p.hp, mana: p.mana }))
+    : null;
   if (v.gameId !== ui.gameId) {
     ui.gameId = v.gameId;
     ui.rollId = -1;
@@ -685,6 +692,16 @@ function onView(v) {
     animateRoll();
   }
   if (v.phase !== 'place') { ui.targeting = null; }
+
+  const revealKey = (v.phase === 'reveal' || v.phase === 'over') && v.last ? `${v.gameId}:${v.round}` : null;
+  const startAnim = revealKey && revealKey !== ui.revealKey && prev;
+  if (revealKey) ui.revealKey = revealKey;
+  if (startAnim) {
+    // a sebzéseket az animáció mutatja meg, a lebegő számok nem futnak külön
+    ui.seenEvents = Math.max(ui.seenEvents, ...v.events.map(e => e.id));
+    playReveal(prev);
+    return;
+  }
 
   render();
 
@@ -926,6 +943,8 @@ function playCard(uid) {
 
   p.hand.splice(idx, 1);
   ui.targeting = null;
+  ui.justPlayed = card.uid;
+  setTimeout(() => { if (ui.justPlayed === card.uid) ui.justPlayed = null; }, 600);
   if (kindOf(card) === 'instant') {
     const c = { ...card, locked: true };
     p.played.push(c);
@@ -951,6 +970,8 @@ function targetDie(die) {
   p.hand.splice(idx, 1);
   p.played.push({ ...card, locked: true });
   ui.targeting = null;
+  ui.justPlayed = card.uid;
+  setTimeout(() => { if (ui.justPlayed === card.uid) ui.justPlayed = null; }, 600);
   const old = applyTarget(p, card.type, die);
   render();
   flash(`${cardName(card)}: ${old} → ${p.dice[die]}`);
@@ -1242,7 +1263,11 @@ function render() {
           bonus = rowBonus(p, r);
         }
       }
-      vals[r].innerHTML = txt === '' ? '' : `${txt}${bonus ? `<span class="bonus">+${bonus}</span>` : ''}`;
+      const html = txt === '' ? '' : `${txt}${bonus ? `<span class="bonus">+${bonus}</span>` : ''}`;
+      if (vals[r].innerHTML !== html) {
+        vals[r].innerHTML = html;
+        if (txt !== '' && !ui.anim) bump(vals[r]);
+      }
       drawRing(rowEls[r], bonus);
     });
 
@@ -1268,12 +1293,13 @@ function render() {
 
     const nameInput = el.querySelector('.name');
     if (document.activeElement !== nameInput) nameInput.value = p.name;
-    el.querySelector('.mana-val').textContent = p.mana;
-    const pct = (p.hp / MAX_HP) * 100;
+    const hp = ui.anim ? ui.anim.hp[i] : p.hp;
+    el.querySelector('.mana-val').textContent = ui.anim ? ui.anim.mana[i] : p.mana;
+    const pct = (hp / MAX_HP) * 100;
     const fill = el.querySelector('.hp-fill');
     fill.style.width = pct + '%';
     fill.className = 'hp-fill' + (pct <= 25 ? ' low' : pct <= 50 ? ' mid' : '');
-    el.querySelector('.hp-text').textContent = `${p.hp} / ${MAX_HP}`;
+    el.querySelector('.hp-text').textContent = `${hp} / ${MAX_HP}`;
 
     let status = '';
     if (mode !== 'bot' && !isMe) {
@@ -1293,8 +1319,9 @@ function render() {
       const info = el.querySelector('.mana-info');
       if (V.phase === 'place' && W) {
         const av = available({ ...p, mana: p.mana });
-        info.innerHTML = `Elkölthető: ${p.mana} + ${rowTotal(p, 0)} (mana sor) − ${spent(p)} (lapok) = ` +
+        const html = `Elkölthető: ${p.mana} + ${rowTotal(p, 0)} (mana sor) − ${spent(p)} (lapok) = ` +
           `<b class="${av < 0 ? 'neg' : ''}">${av}</b>`;
+        if (info.innerHTML !== html) { info.innerHTML = html; bump(info.querySelector('b')); }
       } else info.innerHTML = '';
     }
 
@@ -1302,7 +1329,8 @@ function render() {
     const handEl = el.querySelector('.hand');
     const cancelled = revealed && V.last ? V.last.cancelled[i] : [];
     playedEl.innerHTML = visible
-      ? p.played.map(c => cardHtml(c, [c.locked && 'locked', cancelled.includes(c.uid) && 'cancelled'].filter(Boolean).join(' '))).join('')
+      ? p.played.map(c => cardHtml(c, [c.locked && 'locked', cancelled.includes(c.uid) && (!ui.anim || ui.anim.cancelShown) && 'cancelled',
+          ui.justPlayed === c.uid && 'just-played'].filter(Boolean).join(' '))).join('')
       : '';
     if (isMe) {
       const av = available(p);
@@ -1384,6 +1412,11 @@ function renderCenter() {
   const clash = document.getElementById('clash');
 
   document.getElementById('round').textContent = `${V.round}. kör`;
+  const phaseIdx = { draft: 0, discard: 0, place: 1, reveal: 2, over: 2 }[V.phase];
+  document.querySelectorAll('#phases .ph').forEach((el, k) => {
+    el.classList.toggle('active', k === phaseIdx);
+    el.classList.toggle('done', k < phaseIdx);
+  });
 
   switch (V.phase) {
     case 'draft':
@@ -1414,13 +1447,14 @@ function renderCenter() {
     case 'over': {
       if (V.last) {
         const { stats, atkDmg, effects } = V.last;
+        const show = (step, html) => (!ui.anim || ui.anim.shown.has(step) ? html : '');
         clash.innerHTML =
-          clashLine(me.name, stats[ME], opp.name, stats[OPP()], atkDmg[OPP()]) +
-          clashLine(opp.name, stats[OPP()], me.name, stats[ME], atkDmg[ME]) +
-          effects.map(t => `<div class="clash-line effect"><span>${esc(t)}</span></div>`).join('') +
-          `<div class="clash-line"><span>💧 Mana: ${esc(me.name)} +${stats[ME].mana}−${stats[ME].spent}, ` +
-          `${esc(opp.name)} +${stats[OPP()].mana}−${stats[OPP()].spent}</span></div>` +
-          playedLine(opp);
+          show('cards', playedLine(opp)) +
+          show('atk' + ME, clashLine(me.name, stats[ME], opp.name, stats[OPP()], atkDmg[OPP()])) +
+          show('atk' + OPP(), clashLine(opp.name, stats[OPP()], me.name, stats[ME], atkDmg[ME])) +
+          show('eff', effects.map(t => `<div class="clash-line effect"><span>${esc(t)}</span></div>`).join('')) +
+          show('mana', `<div class="clash-line"><span>💧 Mana: ${esc(me.name)} +${stats[ME].mana}−${stats[ME].spent}, ` +
+          `${esc(opp.name)} +${stats[OPP()].mana}−${stats[OPP()].spent}</span></div>`);
       } else clash.innerHTML = '';
       if (V.phase === 'over') {
         msg.innerHTML = V.winner === 'draw'
@@ -1432,6 +1466,7 @@ function renderCenter() {
     }
   }
 
+  if (ui.anim && ui.caption) msg.innerHTML = `<span class="caption">${ui.caption}</span>`;
   if (ui.notice) msg.innerHTML = `<span class="notice">${esc(ui.notice)}</span>`;
 
   const next = document.getElementById('next');
@@ -1442,6 +1477,12 @@ function renderCenter() {
   next.disabled = restart.disabled = !!V.ready[ME];
   next.textContent = waiting ? `Várakozás: ${opp.name}…` : 'Következő kör';
   restart.textContent = waiting ? `Várakozás: ${opp.name}…` : 'Új játék';
+  if (ui.anim) {
+    next.hidden = V.phase !== 'reveal';
+    restart.hidden = V.phase !== 'over';
+    next.disabled = restart.disabled = false;
+    next.textContent = restart.textContent = 'Kihagyás ⏭';
+  }
   document.getElementById('log').innerHTML = V.log.map(l => `<li>${esc(l)}</li>`).join('');
 }
 
@@ -1476,6 +1517,203 @@ function showFloat(i, amount) {
     void el.offsetWidth;
     el.classList.add('hit');
   }
+  setTimeout(() => tag.remove(), 1300);
+}
+
+// =====================================================================
+// FELFEDÉSI ANIMÁCIÓ: lapok → támadások → hatások → mana
+// =====================================================================
+
+function bump(el) {
+  if (!el) return;
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
+// Várakozás, ami kihagyáskor azonnal véget ér
+function pause(ms) {
+  return new Promise(res => {
+    if (!ui.anim || ui.anim.skip) return res();
+    // időzítővel (nem requestAnimationFrame-mel), hogy háttérfülön se akadjon meg
+    const t0 = Date.now();
+    const tick = () => (!ui.anim || ui.anim.skip || Date.now() - t0 >= ms ? res() : setTimeout(tick, 40));
+    setTimeout(tick, 40);
+  });
+}
+
+const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+// Repülő gömb egyik elemtől a másikig
+function fly(fromEl, toEl, cls, label = '', ms = 650, delay = 0) {
+  return new Promise(res => {
+    if (!fromEl || !toEl || !ui.anim || ui.anim.skip) return res();
+    const [x0, y0] = center(fromEl), [x1, y1] = center(toEl);
+    const o = document.createElement('div');
+    o.className = 'fx-orb ' + cls;
+    o.textContent = label;
+    document.body.appendChild(o);
+    const lift = Math.min(120, Math.abs(x1 - x0) * 0.25 + 30);
+    const a = o.animate([
+      { transform: `translate(${x0}px, ${y0}px) scale(0.4)`, opacity: 0 },
+      { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - lift}px) scale(1)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${x1}px, ${y1}px) scale(1.25)`, opacity: 1 },
+    ], { duration: ms, delay, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' });
+    let done = false;
+    const finish = () => { if (done) return; done = true; o.remove(); res(); };
+    a.onfinish = a.oncancel = finish;
+    setTimeout(finish, ms + delay + 150); // háttérfülön az animáció nem fejeződik be magától
+    const skipper = setInterval(() => { if (!ui.anim || ui.anim.skip) { clearInterval(skipper); a.cancel(); } else if (done) clearInterval(skipper); }, 60);
+  });
+}
+
+// Ideiglenes kiemelés egy elemen
+function flashEl(el, cls, ms = 900) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+
+function caption(html) {
+  ui.caption = html;
+  renderCenter();
+}
+
+const rowEl = (i, r) => sideEl(i).querySelectorAll('.field .row')[r];
+
+async function playReveal(prev) {
+  const L = V.last;
+  const P = V.players;
+  const me = ME, op = OPP();
+  const A = ui.anim = { hp: prev.map(p => p.hp), mana: prev.map(p => p.mana), shown: new Set(), skip: false, cancelShown: false };
+  const step = k => { A.shown.add(k); renderCenter(); };
+
+  render();
+  document.querySelector('.board').classList.add('revealing');
+
+  // 1. Az ellenfél kockái felfordulnak
+  caption('✨ <b>Felfedés!</b> Lássuk, mit léptetek…');
+  sideEl(op).querySelectorAll('.field .die, .curse-zone .die, .keep-zone .die').forEach((d, k) => {
+    d.style.animationDelay = (k * 60) + 'ms';
+    d.classList.add('flip-in');
+  });
+  await pause(700);
+
+  // 2. Kijátszott lapok
+  const anyCards = P[me].played.length + P[op].played.length;
+  if (anyCards) {
+    caption('🃏 <b>Kijátszott lapok</b>');
+    for (const i of [me, op]) {
+      const els = sideEl(i).querySelectorAll('.played .card');
+      for (const c of els) { flashEl(c, 'reveal-pop', 700); await pause(260); }
+    }
+    step('cards');
+    if (L.cancelled.some(x => x.length)) {
+      A.cancelShown = true;
+      render();
+      caption('🚫 <b>Ellenvarázs!</b> Egy lap hatástalanná vált.');
+      await pause(900);
+    }
+    await pause(400);
+  } else step('cards');
+
+  // 3. Rombolás / Gyengítés
+  if (L.destroyed.some(x => x.length)) {
+    caption('💥 <b>Kockák semmisülnek meg</b> (Rombolás / Gyengítés)');
+    [0, 1].forEach(i => L.destroyed[i].forEach(d => {
+      const el = sideEl(i).querySelector(`.field .die[data-die="${d}"]`);
+      if (el) flashEl(el, 'smash', 900);
+    }));
+    await pause(1000);
+  }
+
+  // 4. Támadások
+  for (const att of [me, op]) {
+    const def = 1 - att;
+    const sa = L.stats[att], sd = L.stats[def];
+    const dmg = L.atkDmg[def];
+    const atkRow = rowEl(att, 1), defRow = rowEl(def, 2);
+    if (!sa.attack) {
+      caption(`⚔ <b>${esc(P[att].name)}</b> nem támadott.`);
+      step('atk' + att);
+      await pause(700);
+      continue;
+    }
+    flashEl(atkRow, 'fx-glow', 1400);
+    caption(`⚔ <b>${esc(P[att].name)}</b> támad: <span class="a">${sa.attack}</span>`);
+    await pause(450);
+    flashEl(defRow, 'fx-glow-def', 1400);
+    await fly(atkRow.querySelector('.row-val'), sd.defense && !sa.pierce ? defRow.querySelector('.row-val') : sideEl(def).querySelector('.hp'), 'atk', '⚔', 700);
+    if (sd.defense && !sa.pierce) {
+      flashEl(defRow, 'fx-block', 600);
+      caption(`🛡 <b>${esc(P[def].name)}</b> véd: <span class="d">${sd.defense}</span> → ` +
+        (dmg ? `<span class="hurt">${dmg} sebzés</span>` : '<b>teljesen kivédve!</b>'));
+    } else {
+      caption(sa.pierce ? `🏹 Áttörés! A védekezés nem számít → <span class="hurt">${dmg} sebzés</span>`
+        : `Nincs védekezés → <span class="hurt">${dmg} sebzés</span>`);
+    }
+    if (dmg) {
+      if (sd.defense && !sa.pierce) await fly(defRow.querySelector('.row-val'), sideEl(def).querySelector('.hp'), 'atk small', '', 350);
+      A.hp[def] = Math.max(0, A.hp[def] - dmg);
+      render();
+      showFloat(def, -dmg);
+    } else {
+      showFloatText(def, 'Kivédve!', 'blocked');
+    }
+    step('atk' + att);
+    await pause(900);
+  }
+
+  // 5. Egyéb hatások (Villám, Gyógyítás, Tükörpajzs…)
+  const rest = [0, 1].map(i => L.delta[i] + L.atkDmg[i]);
+  if (L.effects.length || rest.some(Boolean)) {
+    caption('🔮 <b>Varázslatok hatása</b>');
+    step('eff');
+    for (const i of [me, op]) {
+      if (!rest[i]) continue;
+      A.hp[i] = P[i].hp;
+      render();
+      showFloat(i, rest[i]);
+      await pause(500);
+    }
+    await pause(700);
+  } else step('eff');
+
+  // 6. Mana
+  const flows = [];
+  for (const i of [me, op]) {
+    const gain = L.stats[i].mana, spentM = L.stats[i].spent;
+    const badge = sideEl(i).querySelector('.mana-badge');
+    if (gain) {
+      const n = Math.min(6, Math.max(2, Math.round(gain / 2)));
+      for (let k = 0; k < n; k++) flows.push(fly(rowEl(i, 0).querySelector('.row-val'), badge, 'mana', '', 600, k * 70));
+    }
+    if (spentM) flows.push(fly(badge, sideEl(i).querySelector('.cards-label'), 'spend', '', 600, 200));
+  }
+  if (flows.length) {
+    caption(`💧 <b>Mana:</b> ${esc(P[me].name)} +${L.stats[me].mana} / −${L.stats[me].spent}`);
+    step('mana');
+    await Promise.all(flows);
+  } else step('mana');
+  A.mana = P.map(p => p.mana);
+  [me, op].forEach(i => bump(sideEl(i).querySelector('.mana-badge')));
+  render();
+  await pause(500);
+
+  // vége
+  document.querySelector('.board').classList.remove('revealing');
+  ui.anim = null;
+  ui.caption = '';
+  render();
+}
+
+function showFloatText(i, text, cls) {
+  const tag = document.createElement('div');
+  tag.className = 'dmg ' + cls;
+  tag.textContent = text;
+  sideEl(i).appendChild(tag);
   setTimeout(() => tag.remove(), 1300);
 }
 
@@ -1616,8 +1854,9 @@ function initMenu() {
 
 // ---- Billentyűk ----
 
-document.getElementById('next').addEventListener('click', readyUp);
-document.getElementById('restart').addEventListener('click', readyUp);
+const nextOrSkip = () => (ui.anim ? (ui.anim.skip = true) : readyUp());
+document.getElementById('next').addEventListener('click', nextOrSkip);
+document.getElementById('restart').addEventListener('click', nextOrSkip);
 
 document.addEventListener('keydown', e => {
   if (!V || !document.getElementById('menu').hidden) return;
@@ -1637,7 +1876,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== ' ' && e.key !== 'Enter') return;
   e.preventDefault();
   if (V.phase === 'place') endTurn();
-  else readyUp();
+  else nextOrSkip();
 });
 
 buildSides();

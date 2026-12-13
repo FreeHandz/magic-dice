@@ -725,3 +725,113 @@ header { position: relative; align-items: center; }
 [data-tip] { cursor: help; }
 .side.interactive .row-label[data-tip], .side.interactive .keep-zone, .tray[data-tip] { cursor: pointer; }
 .rules-btn { cursor: help; }
+
+/* =====================================================================
+   Útmutató animációk
+   ===================================================================== */
+
+/* Fázisjelző */
+.phases { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin-bottom: 4px; }
+.phases .ph {
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff0d;
+  color: var(--muted);
+  transition: all 0.3s;
+}
+.phases .ph.done { color: #9ae6b4; }
+.phases .ph.active {
+  background: linear-gradient(90deg, #6b46c1, #805ad5);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 0 12px #9f7aea88;
+  animation: ph-pulse 1.8s ease-in-out infinite;
+}
+@keyframes ph-pulse { 50% { box-shadow: 0 0 20px #b794f4cc; } }
+
+/* Elhelyezés: szabad mezők finoman jelzik, hova tehető a kocka */
+.side.interactive.has-selection:not(.targeting) .cell:empty { animation: cell-hint 1.6s ease-in-out infinite; }
+@keyframes cell-hint {
+  50% { border-color: color-mix(in srgb, var(--rc) 95%, white); background: color-mix(in srgb, var(--rc) 14%, transparent); }
+}
+.side.targeting .die.target { animation: target-pulse 0.9s ease-in-out infinite; }
+@keyframes target-pulse { 50% { box-shadow: 0 0 0 5px #fbd38d, 0 0 16px #fbd38d; } }
+
+/* Érték változik: felugrik */
+.bump { animation: bump 0.35s ease-out; display: inline-block; }
+@keyframes bump { 40% { transform: scale(1.35); filter: brightness(1.5); } }
+
+/* Kijátszott lap felvillan */
+.card.just-played { animation: just-played 0.5s ease-out; }
+@keyframes just-played {
+  0% { transform: translateY(30px) scale(0.7); opacity: 0; box-shadow: 0 0 0 #fff0; }
+  60% { transform: translateY(-6px) scale(1.08); opacity: 1; box-shadow: 0 0 24px var(--cc, #b794f4); }
+}
+
+/* Felfedés */
+.message .caption { font-size: 1.05rem; }
+.message .caption .a { color: #fc8181; font-weight: 900; }
+.message .caption .d { color: #68d391; font-weight: 900; }
+.message .caption .hurt { color: var(--danger); font-weight: 900; }
+.board.revealing .clash-line { animation: line-in 0.35s ease-out; }
+@keyframes line-in { from { opacity: 0; transform: translateY(6px); } }
+
+.die.flip-in { animation: flip-in 0.5s ease-out both; }
+@keyframes flip-in {
+  0% { transform: rotateY(90deg) scale(0.8); filter: brightness(2); }
+  100% { transform: none; }
+}
+.card.reveal-pop { animation: reveal-pop 0.7s ease-out; z-index: 3; position: relative; }
+@keyframes reveal-pop {
+  30% { transform: scale(1.18) translateY(-6px); box-shadow: 0 0 28px var(--cc, #b794f4); }
+}
+.die.smash { animation: smash 0.9s ease-out; }
+@keyframes smash {
+  20% { transform: scale(1.2) rotate(-10deg); filter: brightness(2) sepia(1) hue-rotate(-40deg); }
+  40% { transform: scale(0.9) rotate(10deg); }
+  100% { transform: none; }
+}
+
+.row.fx-glow { animation: row-glow-atk 1.4s ease-out; }
+@keyframes row-glow-atk {
+  20%, 60% { box-shadow: 0 0 0 3px #fc8181, 0 0 26px #fc8181aa; background: color-mix(in srgb, var(--attack) 40%, transparent); }
+}
+.row.fx-glow-def { animation: row-glow-def 1.4s ease-out; }
+@keyframes row-glow-def {
+  20%, 60% { box-shadow: 0 0 0 3px #68d391, 0 0 26px #68d391aa; background: color-mix(in srgb, var(--defense) 40%, transparent); }
+}
+.row.fx-block { animation: block 0.6s ease-out; }
+@keyframes block {
+  30% { transform: scale(1.04); box-shadow: 0 0 0 4px #9ae6b4, 0 0 34px #68d391; }
+}
+
+.fx-orb {
+  position: fixed;
+  left: 0; top: 0;
+  width: 34px; height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  pointer-events: none;
+  z-index: 40;
+}
+.fx-orb.atk {
+  background: radial-gradient(circle, #fff 0%, #feb2b2 30%, #e53e3e 70%, #e53e3e00 100%);
+  box-shadow: 0 0 22px #f56565, 0 0 40px #f5656588;
+}
+.fx-orb.atk.small { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+.fx-orb.mana {
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  background: radial-gradient(circle, #fff 0%, #90cdf4 40%, #3182ce 75%, #3182ce00 100%);
+  box-shadow: 0 0 14px #63b3ed;
+}
+.fx-orb.spend {
+  width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  background: radial-gradient(circle, #fff 0%, #d6bcfa 40%, #805ad5 75%, #805ad500 100%);
+  box-shadow: 0 0 14px #b794f4;
+}
+.dmg.blocked { color: #9ae6b4; font-size: 1.6rem; }
+.mana-badge.bump { display: inline-flex; }
