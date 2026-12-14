@@ -39,7 +39,7 @@ const CARDS = {
                text: 'A védekezésed megduplázódik ebben a körben.' },
   rage:      { name: 'Düh',            cost: 13,  glyph: '🔥', theme: 'fire',   kind: 'reveal',
                text: 'A támadásod megduplázódik ebben a körben.' },
-  curse:     { name: 'Átok',           cost: 7,  glyph: '💀', theme: 'shadow', kind: 'reveal',
+  curse:     { name: 'Átok',           cost: 9,  glyph: '💀', theme: 'shadow', kind: 'reveal',
                text: `Tegyél rá kockákat. A következő 3 kör elején az ellenfél kockánként ${NUM.curse} sebzést kap, utána a kockák visszatérnek a dobásodba.` },
   extra:     { name: 'Plusz kocka',    cost: 11, glyph: '🎲', theme: 'gold',   kind: 'reveal', ability: true,
                text: 'A következő körtől végleg eggyel több kockával dobsz (legfeljebb 9 kockád lehet).' },
@@ -109,9 +109,9 @@ const CARDS = {
                text: 'A következő körtől végleg kettővel több kockával dobsz (legfeljebb 9 kockád lehet).' },
 
   // Képességek
-  muscle:    { name: 'Izomerő',        cost: 4,  glyph: '🦾', theme: 'fire',   kind: 'reveal', ability: true,
+  muscle:    { name: 'Izomerő',        cost: 6,  glyph: '🦾', theme: 'fire',   kind: 'reveal', ability: true,
                text: `A következő körtől minden körben +${NUM.muscle} támadás. Halmozódik.` },
-  hide:      { name: 'Kemény bőr',     cost: 4,  glyph: '🐢', theme: 'earth',  kind: 'reveal', ability: true,
+  hide:      { name: 'Kemény bőr',     cost: 5,  glyph: '🐢', theme: 'earth',  kind: 'reveal', ability: true,
                text: `A következő körtől minden körben +${NUM.hide} védekezés. Halmozódik.` },
   fortune:   { name: 'Szerencse kovácsa', cost: 2, glyph: '🎯', theme: 'nature', kind: 'reveal', ability: true,
                text: 'A következő körtől minden körben egyszer ingyen újradobhatsz egy kockát (nem a mana sorban). A képesség jelzésére kattintva használod.' },
