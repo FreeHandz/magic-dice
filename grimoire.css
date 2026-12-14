@@ -719,3 +719,40 @@ kbd { background: #fbf5e6; color: var(--ink); border: 1px solid #a88a58; box-sha
   60% { transform: translateY(-6px) scale(1.06) rotate(1deg); opacity: 1; }
 }
 @keyframes reveal-pop { 30% { transform: scale(1.14) translateY(-6px); filter: brightness(1.12); } }
+
+/* ---------- Olvashatóság ---------- */
+
+.row-sub {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 0.74rem;
+  letter-spacing: 0;
+  line-height: 1.1;
+  opacity: 0.85;
+  text-align: center;
+}
+.mana-info { font-size: 1rem; color: var(--text); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mana-info b { font-size: 1.35rem; }
+.mana-calc { font-size: 0.85rem; color: var(--muted); }
+
+.todo { list-style: none; margin: 8px 0 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 5px; font-size: 0.98rem; }
+.todo li { display: flex; gap: 8px; align-items: baseline; color: var(--ink); }
+.todo li.done { color: #4b6b3c; }
+.todo b { font-family: var(--serif); font-size: inherit; color: var(--rubric); }
+.todo .chk {
+  flex: none;
+  width: 17px; height: 17px;
+  border: 1.5px solid #7a5a34;
+  border-radius: 3px;
+  display: inline-grid; place-items: center;
+  font-size: 0.75rem;
+  transform: translateY(2px);
+}
+.todo li.done .chk { background: #5f8a4c; border-color: #3d5c30; color: #fff; }
+
+/* a saját kéz férjen ki görgetés nélkül */
+.side { gap: 12px; padding: 18px 18px; }
+.side .tray { min-height: 70px; }
+.btn.end.big-end { font-size: 1.25rem; padding: 10px 44px; margin-top: -4px; }
+.side .field { padding: 8px; }

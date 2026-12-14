@@ -7,15 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=22">
-  <link rel="stylesheet" href="grimoire.css?v=4">
+  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="grimoire.css?v=5">
+  <link rel="stylesheet" href="onboarding.css?v=1">
 </head>
 <body>
   <header>
     <h1><span class="h1-orn" aria-hidden="true"></span>Magic Dice<span class="h1-orn r" aria-hidden="true"></span></h1>
     <div id="round" class="round"></div>
     <span id="conn" class="conn" hidden></span>
-    <button id="btn-rules" class="btn small-btn rules-btn" aria-label="Szabályok">? Szabályok</button>
+    <button id="btn-rules" class="btn small-btn rules-btn" data-open-tutorial>? Hogyan játssz</button>
     <button id="btn-leave" class="btn small-btn">Menü</button>
   </header>
 
@@ -29,6 +30,7 @@
         <span class="ph"><em>I</em>Lapválasztás</span><span class="ph"><em>II</em>Elhelyezés</span><span class="ph"><em>III</em>Felfedés</span>
       </div>
       <div id="message" class="message status-card"></div>
+      <button id="end-turn" class="btn end big-end" hidden>Kör vége</button>
       <button id="next" class="btn primary" hidden>Következő kör</button>
       <button id="restart" class="btn primary" hidden>Új játék</button>
       <div id="clash" class="clash"></div>
@@ -78,6 +80,7 @@
         <button id="btn-host" class="btn primary">Online játék létrehozása</button>
         <button id="btn-bot" class="btn">Játék a bot ellen</button>
       </div>
+      <button class="link-btn" data-open-tutorial>📖 Hogyan kell játszani?</button>
 
       <div id="join-row" class="join-row">
         <input id="menu-code" class="menu-input" maxlength="8" placeholder="Játékkód" autocomplete="off">
@@ -98,9 +101,25 @@
     </div>
   </div>
 
+  <div id="tutorial" class="overlay tutorial" hidden>
+    <div class="modal tut-modal" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+      <button class="tut-close" data-tut="close" aria-label="Bezárás">✕</button>
+      <div class="tut-count"></div>
+      <h2 id="tut-title" class="tut-title"></h2>
+      <div class="tut-body"></div>
+      <div class="tut-nav">
+        <button class="btn" data-tut="prev">← Vissza</button>
+        <div class="tut-dots"></div>
+        <button class="btn primary" data-tut="next">Tovább →</button>
+      </div>
+      <button class="link-btn tut-skip" data-tut="skip">Kihagyom, ismerem a játékot</button>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="glyphs.js?v=3"></script>
-  <script src="cards.js?v=22"></script>
-  <script src="game.js?v=22"></script>
+  <script src="cards.js?v=23"></script>
+  <script src="game.js?v=23"></script>
+  <script src="onboarding.js?v=1"></script>
 </body>
 </html>

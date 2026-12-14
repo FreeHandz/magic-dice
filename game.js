@@ -21,9 +21,9 @@ const HAND_LIMIT = 7;
 const BOT = 1;
 
 const ROWS = [
-  { key: 'mana', label: 'Mana', ico: '💧' },
-  { key: 'attack', label: 'Támadás', ico: '⚔' },
-  { key: 'defense', label: 'Védekezés', ico: '🛡' },
+  { key: 'mana', label: 'Mana', ico: '💧', sub: 'lapokra' },
+  { key: 'attack', label: 'Támadás', ico: '⚔', sub: `×${NUM.fightDie} sebzés` },
+  { key: 'defense', label: 'Védekezés', ico: '🛡', sub: `×${NUM.fightDie} védelem` },
 ];
 const CURSE_ROW = 3;
 const KEEP_ROW = 4;
@@ -472,28 +472,11 @@ function resolve(G) {
       p.diceCount += Math.max(0, add);
       if (add < want) effects.push(`🎲 ${p.name} elérte a ${MAX_DICE} kockás maximumot`);
     }
-    p.rune += act(i, 'manarune');
+    p.rune += NUM.manarune * act(i, 'manarune');
     if (act(i, 'manarune')) effects.push(`💠 Manarúna: ${p.name} mostantól körönként +${p.rune} manát kap`);
   });
   P.forEach((p, i) => {
     const o = P[1 - i];
-    let removed = 0;
-    for (let k = 2 * act(i, 'cleanse'); k > 0 && o.curse > 0; k--) {
-      // a legtovább tartó Átokról vesz le
-      const c = o.curses.reduce((a, b) => (b.left > a.left ? b : a));
-      c.n--; removed++;
-      o.curses = o.curses.filter(x => x.n > 0);
-      syncCurse(o);
-    }
-    if (removed) { o.diceCount += removed; effects.push(`🕊️ Átoktörés: ${o.name} Átkáról ${removed} kocka lekerült`); }
-    if (act(i, 'purify') && (o.curse > 0 || p.poison > 0)) {
-      const back = o.curse;
-      o.curses = [];
-      syncCurse(o);
-      o.diceCount += back;
-      p.poison = 0;
-      effects.push(`🌿 Tisztítás: ${p.name} megszabadult az Átoktól és a Méregtől${back ? ` (${back} kocka visszakerült: ${o.name})` : ''}`);
-    }
     if (act(i, 'poison')) { o.poison += 3 * act(i, 'poison'); effects.push(`🐍 Méreg: ${o.name} a következő körökben sebződik`); }
     for (let k = 0; k < 2 * act(i, 'wisdom'); k++) p.hand.push(drawCard());
     if (act(i, 'wisdom')) effects.push(`📜 Bölcsesség: ${p.name} +${2 * act(i, 'wisdom')} lap`);
@@ -547,7 +530,7 @@ function resolve(G) {
       o.abilities = { ...o.abilities, [t]: abil(o, t) - 1 };
       if (t === 'extra') o.diceCount = Math.max(1, o.diceCount - 1);
       if (t === 'empower') o.diceCount = Math.max(1, o.diceCount - 2);
-      if (t === 'manarune') o.rune = Math.max(0, o.rune - 1);
+      if (t === 'manarune') o.rune = Math.max(0, o.rune - NUM.manarune);
       effects.push(`🕊️ Feloldás: ${o.name} elveszítette ezt a képességét: ${CARDS[t].name}`);
     }
   });
@@ -644,11 +627,11 @@ function viewFor(G, i) {
 function botCardValue(bot, card) {
   const v = {
     extra: bot.diceCount < 7 ? 7 : 1, empower: bot.diceCount < 7 ? 8 : 1,
-    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, buyer: 4, combo: 3, dispel: 3.5, purify: 2.5, wall: 3, lastbreath: 2.5, silence: 3, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
+    muscle: 5, hide: 4.5, fortune: 4, medic: 4, runes: 4.5, buyer: 4, combo: 3, dispel: 3.5, wall: 3, lastbreath: 2.5, silence: 3, curse: 5, fireball: 5.5, barrier: 4, pierce: 4.5, rage: 4.5,
     shield: 2.5, freeze: 4, counter: 3.5, vampire: 3.5, mirror: 3, poison: 4, bolt: 4, fate: 4,
     lucky: 4, heal: 3.5, sharpen: 3.5, stoneskin: 3, bloodlust: 3, shatter: 3, weaken: 3,
-    cleanse: 2, wisdom: 2.5, flip: 2.5, reroll: 2,
-    forge: 2.5, harmony: 3, discord: 3, bloodpact: 2.5, vision: 0.5, capsule: 0.5, second: 1, seal: 1.5, manarune: 4, split: 1,
+    wisdom: 2.5, flip: 2.5, reroll: 2,
+    forge: 2.5, harmony: 3, discord: 3, bloodpact: 2.5, capsule: 0.5, second: 1, seal: 1.5, manarune: 6, split: 1,
   };
   return v[card.type] ?? 3;
 }
@@ -713,7 +696,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     empower: () => bot.diceCount + bot.curse < MAX_DICE - 1,
     muscle: () => true, hide: () => true, fortune: () => true, medic: () => true, runes: () => true,
     buyer: () => true, combo: () => true, dispel: () => DISPELLABLE.some(t => abil(opp, t) > 0),
-    purify: () => opp.curse > 0 || bot.poison > 0, wall: () => bot.hp <= 40 * HPK && Math.random() < 0.6,
+    wall: () => bot.hp <= 40 * HPK && Math.random() < 0.6,
     lastbreath: () => bot.hp <= 30 * HPK, silence: () => Math.random() < 0.6,
     curse: () => n >= 5,
     rage: () => atk() >= 6,
@@ -725,14 +708,13 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     barrier: () => bot.hp <= 28 * HPK,
     mirror: () => bot.hp <= 36 * HPK,
     vampire: () => atk() >= 6,
-    cleanse: () => opp.curse > 0,
     pierce: () => atk() >= 6,
     counter: () => Math.random() < 0.7,
     forge: () => { const w = weakest(); return w !== null && bot.dice[w] <= 5; },
     harmony: () => [0, 1, 2].some(r => rowBonus(bot, r) > 0),
     discord: () => Math.random() < 0.6,
     seal: () => Math.random() < 0.3,
-    vision: () => false, capsule: () => false, second: () => false, split: () => false,
+    capsule: () => false, second: () => false, split: () => false,
     bloodpact: () => false, // külön kezeljük: elsőként, ha van mire költeni
   };
 
@@ -752,7 +734,7 @@ function botPlayCards(bot, opp, policy = 'wants', mask = {}) {
     if (policy === 'random' && !(mask[card.uid] ?? (mask[card.uid] = Math.random() < 0.5))) continue;
     const want = wants[card.type];
     if (policy !== 'random' && policy !== 'all' && want && !want()) continue;
-    if (policy === 'all' && ['vision', 'capsule', 'second', 'bloodpact'].includes(card.type)) continue;
+    if (policy === 'all' && ['capsule', 'second', 'bloodpact'].includes(card.type)) continue;
     bot.hand.splice(bot.hand.indexOf(card), 1);
     bot.played.push(card);
     avail -= cost(card);
@@ -1447,7 +1429,7 @@ function buildSides() {
         ${ROWS.map((r, ri) => `
           <div class="row ${r.key}">
             <div class="row-label" data-row="${ri}" data-tip="${TIPS[r.key]}${mine ? `<br><i>Kattints ide vagy nyomd meg: ${ri + 1}</i>` : ''}">
-              <span class="ico">${r.ico}</span>${r.label}
+              <span class="ico">${r.ico}</span>${r.label}<small class="row-sub">${r.sub}</small>
             </div>
             ${[0, 1, 2].map(c => `<div class="cell" data-cell="${ri * 3 + c}"></div>`).join('')}
             <div class="row-val" data-tip="${TIPS.bonus}"></div>
@@ -1455,21 +1437,20 @@ function buildSides() {
           </div>`).join('')}
         <div class="row curse" hidden>
           <div class="row-label" data-row="${CURSE_ROW}" data-tip="${TIPS.curse}${mine ? '<br><i>Billentyű: 4</i>' : ''}">
-            <span class="ico">☠</span>Átok
+            <span class="ico">☠</span>Átok<small class="row-sub">3 körig sebez</small>
           </div>
           <div class="curse-zone"></div>
           <div class="row-val"></div>
         </div>
         <div class="row keep" hidden>
           <div class="row-label" data-row="${KEEP_ROW}" data-tip="${TIPS.keep}${mine ? '<br><i>Billentyű: 5</i>' : ''}">
-            <span class="ico">📦</span>Átvitel
+            <span class="ico">📦</span>Átvitel<small class="row-sub">jövő körre +${NUM.carryBonus}</small>
           </div>
           <div class="keep-zone"></div>
           <div class="row-val"></div>
         </div>
       </div>
       <div class="tray" data-tip="${TIPS.tray}"></div>
-      ${mine ? '<div class="actions"><button class="btn end">Kör vége</button></div>' : ''}
       <div class="cards-area">
         <div class="cards-label" data-tip="${TIPS.played}">Kijátszva</div>
         <div class="played"></div>
@@ -1480,7 +1461,7 @@ function buildSides() {
   });
 
   const el = document.querySelector('.side[data-player="0"]');
-  el.querySelector('.end').addEventListener('click', endTurn);
+  document.getElementById('end-turn').addEventListener('click', endTurn);
 
   const nameInput = el.querySelector('.name');
   nameInput.addEventListener('change', () => {
@@ -1756,8 +1737,8 @@ function render() {
       const info = el.querySelector('.mana-info');
       if (V.phase === 'place' && W) {
         const av = available({ ...p, mana: p.mana });
-        const html = `Elkölthető: ${p.mana} + ${rowTotal(p, 0)} (mana sor) − ${spent(p)} (lapok) = ` +
-          `<b class="${av < 0 ? 'neg' : ''}">${av}</b>`;
+        const html = `Elkölthető mana: <b class="${av < 0 ? 'neg' : ''}">${av}</b>` +
+          `<span class="mana-calc">tartalék ${p.mana} + mana sor ${rowTotal(p, 0)}${spent(p) ? ` − lapok ${spent(p)}` : ''}</span>`;
         if (info.innerHTML !== html) { info.innerHTML = html; bump(info.querySelector('b')); }
       } else info.innerHTML = '';
     }
@@ -1790,7 +1771,8 @@ function render() {
     el.classList.toggle('winner', V.winner === i);
   });
 
-  const endBtn = sideEl(ME).querySelector('.end');
+  const endBtn = document.getElementById('end-turn');
+  endBtn.hidden = V.phase !== 'place';
   endBtn.disabled = !canEdit();
   endBtn.textContent = V.phase === 'place' && V.submitted[ME] ? 'Leadva ✔' : 'Kör vége';
 
@@ -1880,8 +1862,17 @@ function renderCenter() {
         msg.innerHTML = `🎯 <b>${ui.targeting === 'fortune' ? 'Szerencse kovácsa' : card ? cardName(card) : ''}</b><br><small>Kattints egy kockára (a mana sorban lévőkre nem lehet). Esc: mégse.</small>`;
       } else {
         const left = W ? trayDice(W).length : 0;
-        msg.innerHTML = `🎲 <b>Te jössz</b><br><small>Helyezd el a kockáidat, játssz ki lapokat, majd kattints a <b>Kör vége</b> gombra.</small>` +
-          (left ? `<div class="msg-warn">⚠ Még ${left} kocka a tálcán (ezek elvesznek, ha ott maradnak)</div>` : '') +
+        const meP = W ? pv(ME) : null;
+        const av = meP ? available(meP) : 0;
+        const nPlayed = W ? W.played.length : 0;
+        const step = (done, text) => `<li class="${done ? 'done' : ''}"><span class="chk">${done ? '✔' : ''}</span><span>${text}</span></li>`;
+        msg.innerHTML = `🎲 <b>Te jössz</b> – ${V.round}. kör` +
+          '<ol class="todo">' +
+          step(!left, left ? `Tedd a sorokba a kockáidat: <b>még ${left}</b> a tálcán` : 'Minden kocka a helyén') +
+          step(nPlayed > 0, nPlayed ? `${nPlayed} lapot kijátszottál` : `Játssz ki lapot, ha akarsz (<b>${Math.max(0, av)}</b> manád van)`) +
+          step(false, 'Kattints a <b>Kör vége</b> gombra') +
+          '</ol>' +
+          (av < 0 ? `<div class="msg-warn">⚠ ${-av} manával többet költenél, mint amennyid van</div>` : '') +
           `<div class="msg-opp">${esc(opp.name)}: ${V.submitted[OPP()] ? '✔ már döntött' : '… még gondolkodik'}</div>`;
       }
       clash.innerHTML = '';
@@ -2293,12 +2284,6 @@ function initTips() {
     show(el);
   });
   document.addEventListener('scroll', () => { cur = null; tip.hidden = true; }, true);
-  // érintőképernyőn: hosszú nyomás helyett a „?” gombra koppintás
-  document.getElementById('btn-rules').addEventListener('click', e => {
-    e.stopPropagation();
-    if (cur === e.currentTarget && !tip.hidden) { cur = null; tip.hidden = true; } else show(e.currentTarget);
-  });
-  document.getElementById('btn-rules').dataset.tip = TIPS.rules;
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

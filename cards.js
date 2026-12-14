@@ -22,6 +22,7 @@ const NUM = {
   hide: 4,         // Kemény bőr: +védekezés minden körben
   medic: 5,        // Medikus: gyógyulás átvitt kockánként
   runes: 5,        // Elfeledett rúnák: +sorbónusz
+  manarune: 3,     // Manarúna: +mana körönként
 };
 
 // ---- Kártyák ----
@@ -77,8 +78,6 @@ const CARDS = {
                text: 'Az általad okozott támadási sebzés felét visszagyógyítod.' },
   poison:    { name: 'Méreg',          cost: 8,  glyph: '🐍', theme: 'poison', kind: 'reveal',
                text: `Az ellenfél a következő 3 kör elején ${NUM.poison} sebzést kap.` },
-  cleanse:   { name: 'Átoktörés',      cost: 2,  glyph: '🕊️', theme: 'holy',   kind: 'reveal',
-               text: 'Az ellenfél Átkáról 2 kocka lekerül, és visszakerül a dobásába.' },
   wisdom:    { name: 'Bölcsesség',     cost: 4,  glyph: '📜', theme: 'gold',   kind: 'reveal',
                text: 'Húzz 2 lapot a kör végén.' },
   counter:   { name: 'Ellenvarázs',    cost: 6,  glyph: '🚫', theme: 'arcane', kind: 'reveal',
@@ -93,8 +92,6 @@ const CARDS = {
                text: 'Az ellenfél támadás és védekezés sorának bónuszai elvesznek ebben a körben.' },
   bloodpact: { name: 'Vérpakt',        cost: 1,  glyph: '🩸', theme: 'blood',  kind: 'instant',
                text: `Azonnal +4 mana erre a körre. A felfedéskor ${NUM.pactHp} életpontot veszítesz.` },
-  vision:    { name: 'Látomás',        cost: 3,  glyph: '👁️', theme: 'arcane', kind: 'instant',
-               text: 'Megláthatod, mit dobott az ellenfél ebben a körben, és milyen lapok vannak nála (a kezében és amit már kijátszott).' },
   capsule:   { name: 'Időkapszula',    cost: 3,  glyph: '⏳', theme: 'gold',   kind: 'instant',
                text: 'Ebben a körben 1 helyett 3 kockát vihetsz át a következő körre.' },
   second:    { name: 'Második esély',  cost: 2,  glyph: '🎲', theme: 'nature', kind: 'instant',
@@ -102,7 +99,7 @@ const CARDS = {
   seal:      { name: 'Pecsét',         cost: 2,  glyph: '🔒', theme: 'shadow', kind: 'reveal',
                text: 'Az ellenfél ebben a körben átvitelre félretett kockái elvesznek.' },
   manarune:  { name: 'Manarúna',       cost: 4,  glyph: '💠', theme: 'mana',   kind: 'reveal', ability: true,
-               text: 'A következő körtől minden kör elején +1 manát kapsz. Halmozódik.' },
+               text: `A következő körtől minden kör elején +${NUM.manarune} manát kapsz. Halmozódik.` },
   split:     { name: 'Hasítás',        cost: 2,  glyph: '✂️', theme: 'ice',    kind: 'target',
                text: 'Egy legalább 2-es kockádat két kockára vágod, az összegük az eredeti érték. Nem lehet a mana sorban.' },
   empower:   { name: 'Erősítés',       cost: 20, glyph: '💪', theme: 'gold',   kind: 'reveal', ability: true,
@@ -126,8 +123,6 @@ const CARDS = {
 
   dispel:    { name: 'Feloldás',       cost: 6,  glyph: '🕊️', theme: 'holy',   kind: 'reveal',
                text: 'Az ellenfél egy általad választott képessége elvész (Plusz kocka és Erősítés esetén a kockák is, Manarúnánál a mana). Kijátszáskor választasz.' },
-  purify:    { name: 'Tisztítás',      cost: 3,  glyph: '🌿', theme: 'nature', kind: 'reveal',
-               text: 'Rólad lekerül minden Átok és Méreg: az Átok kockái visszakerülnek a gazdájukhoz.' },
   wall:      { name: 'Fal',            cost: 6,  glyph: '🧱', theme: 'earth',  kind: 'reveal',
                text: 'Ebben a körben varázslat nem sebez meg: a Villám, a Tűzgolyó és az ellenfél Tükörpajzsa rád hatástalan.' },
   lastbreath:{ name: 'Utolsó lehelet', cost: 4,  glyph: '🌬️', theme: 'storm',  kind: 'reveal',

@@ -14,6 +14,8 @@ Böngészős kockapárbaj varázslatokkal. Bot ellen vagy online, egy barátod e
 
 ## Játék
 
+Az első megnyitáskor egy rövid, 6 lépéses bevezető mutatja be a játékot. Később a fejléc **? Hogyan játssz** gombjával nézheted meg újra.
+
 - Minden kör elején draft: az első körben 3, utána 2 lapot húzol; egyet megtartasz, a többit továbbadod.
 - A támadó és a védekező sorban minden kocka dupla értéket ér; a mana sorban egyszereset.
 - Teli (3 kockás) védekező sor a Villám és a Tűzgolyó sebzésének felét kivédi.
@@ -42,4 +44,5 @@ Utána nyisd meg a http://localhost:8765 címet.
 - `index.html`, `style.css`: az oldal és a megjelenés
 - `cards.js`: a lapok listája és a kártyaképek (SVG)
 - `game.js`: a játékszabályok, a bot és a megjelenítés
+- `onboarding.js`, `onboarding.css`: a bevezető
 - `assets/bg.svg`: a háttérkép; a `node tools/gen-bg.js` paranccsal újragenerálható

@@ -1,0 +1,136 @@
+/* ---- Bevezető ---- */
+
+#tutorial { z-index: 40; }
+.tut-modal {
+  position: relative;
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+.tut-modal p { margin: 0; }
+.tut-title { margin: 0 !important; text-align: center; }
+.tut-count {
+  text-align: center;
+  font-family: var(--display);
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  margin-bottom: -10px;
+}
+.tut-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.tut-close:hover { color: var(--gold-hi); }
+.tut-body { display: flex; flex-direction: column; gap: 14px; min-height: 300px; text-align: left; }
+.tut-lead { font-size: 1.2rem; text-align: center; }
+.tut-lead.center { margin-top: 6px; }
+.tut-small { font-size: 0.92rem; color: var(--muted); text-align: center; }
+.tut-modal b { color: var(--gold-hi); }
+
+.tut-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.tut-nav .btn { min-width: 120px; }
+.tut-dots { display: flex; gap: 8px; }
+.tut-dot {
+  width: 10px; height: 10px; padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--gold-dk);
+  background: transparent;
+  cursor: pointer;
+}
+.tut-dot.on { background: var(--gold); border-color: var(--gold-hi); }
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.98rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  align-self: center;
+  padding: 2px 6px;
+}
+.link-btn:hover { color: var(--gold-hi); }
+.link-btn[hidden] { display: none; }
+
+/* 1. lépés: életpont */
+.tut-hp { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; text-align: center; }
+.tut-vs { font-size: 1.8rem; color: var(--gold); }
+.tut-bar { height: 16px; margin: 6px 0 2px; background: #0c0806; border: 1px solid #7d5f2688; }
+.tut-bar span { display: block; height: 100%; background: linear-gradient(180deg, #84ad6a, #4f7a3f); }
+.tut-bar span.low { background: linear-gradient(180deg, #c95a40, #84291a); }
+.tut-hp small { color: var(--muted); }
+
+/* 2. lépés: a kör menete */
+.tut-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.tut-steps li { display: flex; gap: 14px; align-items: flex-start; }
+.tut-num {
+  flex: none;
+  width: 38px; height: 38px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: #2a1a08;
+  background: radial-gradient(circle at 35% 30%, #f1db94, #b8902e);
+  box-shadow: 0 2px 4px #000a;
+}
+.tut-btn-end {
+  display: inline-block;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 700;
+  background: radial-gradient(ellipse at 40% 30%, #c4553c, #8e2c1b 60%, #6b1d11);
+  color: #f7e7c9;
+}
+
+/* 3. lépés: sorok */
+.tut-rows { display: flex; flex-direction: column; gap: 6px; }
+.tut-row {
+  --rc: var(--mana);
+  display: grid;
+  grid-template-columns: 110px 130px 40px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 34%, transparent), color-mix(in srgb, var(--rc) 9%, transparent) 75%);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--rc) 85%, #000);
+}
+.tut-row.attack { --rc: var(--attack); }
+.tut-row.defense { --rc: var(--defense); }
+.tut-row-label { font-family: var(--display); font-weight: 700; font-size: 1.1rem; }
+.tut-row-sum { font-family: var(--display); font-weight: 700; font-size: 1.6rem; text-align: center; }
+.tut-row-note { font-size: 0.95rem; line-height: 1.3; }
+.tut-dice { display: flex; gap: 6px; }
+.tut-dice .die { width: 38px; height: 38px; padding: 5px; border-radius: 7px; }
+.tut-dice .pip { width: 6px; height: 6px; }
+
+.tut-tips { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.tut-tips.big { gap: 12px; }
+
+/* 4. lépés: lapok */
+.tut-cards { display: flex; justify-content: center; gap: 12px; pointer-events: none; }
+.tut-cards .card { width: 150px; }
+
+@media (max-width: 600px) {
+  .tut-modal { padding: 22px 16px; font-size: 1rem; }
+  .tut-row { grid-template-columns: 90px 1fr 34px; }
+  .tut-row-note { grid-column: 1 / -1; }
+  .tut-cards .card { width: 104px; }
+  .tut-nav .btn { min-width: 0; padding: 8px 12px; }
+}
