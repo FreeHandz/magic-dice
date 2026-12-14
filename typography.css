@@ -1,0 +1,131 @@
+/* =====================================================================
+   Tipográfia és olvashatóság
+   Alegreya: könyves, de nagy betűmagasságú, jól olvasható antikva.
+   Alegreya Sans: ugyanaz a család talpatlanul, az apró feliratokhoz.
+   Cinzel: faragott, római feliratos betű a címekhez.
+   Ez a fájl töltődik be utoljára, minden korábbi betűbeállítást felülír.
+   ===================================================================== */
+
+:root {
+  --serif: "Alegreya", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --display: "Alegreya", "Palatino Linotype", Georgia, serif;
+  --title: "Cinzel", "Alegreya", Georgia, serif;
+  --ui: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --muted: #c2b292;
+  --text: #f1e6cf;
+}
+
+body {
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.45;
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---- Címek: Cinzel ---- */
+h1, .menu-title {
+  font-family: var(--title) !important;
+  font-style: normal !important;
+  font-weight: 700;
+  letter-spacing: 0.06em !important;
+}
+h1 { font-size: 2.3rem; }
+.menu-title { font-size: 2.6rem !important; }
+.modal h2 {
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 1.7rem;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+.tut-title { font-family: var(--title); font-weight: 700; font-size: 1.55rem; letter-spacing: 0.04em; }
+.round { font-family: var(--serif); font-style: normal; font-size: 1.1rem; color: var(--muted); }
+
+/* ---- Gombok ---- */
+.btn { font-family: var(--serif); font-weight: 700; letter-spacing: 0.01em; font-size: 1.05rem; }
+.small-btn { font-size: 0.95rem; }
+.btn.end.big-end { font-size: 1.3rem; letter-spacing: 0.03em; }
+
+/* ---- Játékos fejléc ---- */
+.name { font-family: var(--serif); font-weight: 800; font-size: 1.55rem; letter-spacing: 0; }
+.mana-badge, .hp-text { font-family: var(--ui); font-weight: 700; letter-spacing: 0.02em; }
+.hp { height: 24px; }
+.hp-text { font-size: 0.98rem; }
+.chip { font-family: var(--ui); font-size: 0.9rem; font-weight: 500; padding: 2px 10px; color: var(--text); }
+.mana-info { font-family: var(--ui); font-size: 1rem; }
+.mana-info b { font-family: var(--ui); font-weight: 800; font-size: 1.4rem; }
+.mana-calc { font-size: 0.9rem; color: var(--muted); }
+
+/* ---- Sorok ---- */
+.row-label { font-family: var(--serif); font-weight: 700; font-size: 0.98rem; letter-spacing: 0; }
+.row-sub { font-family: var(--ui); font-size: 0.8rem; font-weight: 500; opacity: 0.95; }
+.row-val { font-family: var(--ui); font-weight: 800; font-size: 1.75rem; }
+.row-val .bonus { font-family: var(--ui); font-size: 0.85rem; font-weight: 700; }
+.zone-hint { font-family: var(--ui); font-style: normal; font-size: 0.9rem; color: var(--muted); }
+.cards-label { font-family: var(--ui); font-variant: normal; text-transform: uppercase; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); }
+
+/* ---- Középső oszlop ---- */
+.phases { flex-wrap: nowrap; white-space: nowrap; }
+.phases .ph { font-family: var(--ui); font-size: 0.92rem; font-weight: 500; color: #c2b292b0; padding: 4px 8px 5px; }
+.phases .ph.active { font-weight: 800; }
+.phases .ph em { font-size: 0.82rem; }
+.status-card { font-family: var(--serif); font-size: 1.05rem; line-height: 1.4; }
+.status-card b { font-family: var(--serif); font-weight: 800; font-size: 1.18rem; }
+.status-card small { font-family: var(--serif); font-size: 0.98rem; }
+.todo { font-family: var(--ui); font-size: 1rem; gap: 6px; }
+.todo b { font-family: var(--ui); font-weight: 800; }
+.msg-warn { font-family: var(--ui); font-style: normal; font-weight: 600; font-size: 0.95rem; }
+.msg-opp { font-family: var(--ui); font-size: 0.92rem; }
+.box-title { font-family: var(--ui); font-variant: normal; text-transform: uppercase; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.12em; }
+.log-box .log { font-family: var(--ui); font-size: 0.95rem; line-height: 1.4; }
+.log-round summary { font-family: var(--serif); font-weight: 700; font-size: 1.02rem; }
+.help { font-family: var(--ui); font-size: 0.95rem; line-height: 1.5; }
+.help summary { font-family: var(--serif); font-weight: 700; font-size: 1.02rem; }
+kbd { font-family: var(--ui); font-size: 0.85rem; font-weight: 700; padding: 0 5px; }
+.score-table { font-family: var(--ui); font-size: 0.95rem; }
+.score-table thead th { font-family: var(--serif); font-weight: 800; font-size: 1.02rem; }
+.score-table tbody th { font-size: 0.88rem; }
+.score-table b { font-family: var(--ui); font-weight: 800; font-size: 1.2rem; }
+.score-table td small, .mini-chip, .tag { font-family: var(--ui); font-size: 0.82rem; }
+.clash-line { font-family: var(--ui); }
+.dmg { font-family: var(--ui); font-weight: 800; }
+
+/* ---- Lapok ---- */
+.card-name { font-family: var(--serif); font-weight: 800; font-size: 0.98rem; line-height: 1.1; }
+.card-name.long { font-size: 0.86rem; }
+.card-cost { font-family: var(--ui); font-weight: 800; font-size: 0.92rem; }
+.card-text { font-family: var(--ui); font-weight: 500; font-size: 0.84rem; line-height: 1.25; color: #1b1107; }
+.ability-tag { font-family: var(--ui); font-weight: 800; font-size: 0.68rem; letter-spacing: 0.08em; }
+.card.big { font-size: 0.95rem; }
+.card.big .card-name { font-size: 1.3rem; }
+.card.big .card-text { font-size: 0.98rem; }
+.card.mini .card-name { font-size: 0.82rem; }
+.card.mini .card-text { font-size: 0.74rem; }
+
+/* ---- Menü, ablakok ---- */
+.menu-label { font-family: var(--serif); font-weight: 700; font-size: 1.05rem; }
+.menu-input { font-family: var(--ui); font-size: 1.05rem; }
+.modal .muted, .modal p { font-family: var(--serif); }
+.modal.menu > p.muted:first-of-type { font-style: italic; font-size: 1.15rem; }
+.link-btn { font-family: var(--ui); font-size: 1rem; }
+
+/* ---- Súgó buborék ---- */
+#tip { font-family: var(--ui); font-size: 0.95rem; line-height: 1.45; max-width: 320px; }
+#tip b { font-family: var(--serif); font-size: 1.05rem; }
+
+/* ---- Bevezető ---- */
+.tut-modal { font-family: var(--serif); font-size: 1.1rem; line-height: 1.55; }
+.tut-count, .tut-small, .tut-row-note { font-family: var(--ui); }
+.tut-row-label, .tut-btn-end { font-family: var(--serif); }
+.tut-row-sum { font-family: var(--ui); font-weight: 800; }
+.tut-num { font-family: var(--title); }
+
+/* ---- Kontraszt ---- */
+.row-label { color: color-mix(in srgb, var(--rc) 18%, #f6ead0); }
+.row-label .ico { color: color-mix(in srgb, var(--rc) 35%, #f6ead0); }
+.card.unaffordable { filter: saturate(0.45) brightness(0.92); }
+.card.unaffordable .card-cost { background: radial-gradient(circle at 35% 30%, #c96a52, #8e2c1b 60%, #5e170c); }
+.score-effects { font-family: var(--ui); font-size: 0.9rem; font-style: normal; }
+.score-table tbody th { font-family: var(--ui); font-weight: 600; color: var(--ink-2); }

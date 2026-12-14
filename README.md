@@ -45,4 +45,5 @@ Utána nyisd meg a http://localhost:8765 címet.
 - `cards.js`: a lapok listája és a kártyaképek (SVG)
 - `game.js`: a játékszabályok, a bot és a megjelenítés
 - `onboarding.js`, `onboarding.css`: a bevezető
+- `typography.css`: betűtípusok (Alegreya, Alegreya Sans, Cinzel) és olvashatóság
 - `assets/bg.svg`: a háttérkép; a `node tools/gen-bg.js` paranccsal újragenerálható
